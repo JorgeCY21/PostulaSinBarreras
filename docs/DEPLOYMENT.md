@@ -1,6 +1,6 @@
 # Despliegue AWS
 
-Confirma con el equipo la cuenta, los créditos, el presupuesto, la región y el permiso para crear recursos. Configura un perfil individual con credenciales temporales. Verifica el acceso a un modelo Bedrock compatible con Converse y a una voz neural en español de Polly en la región escogida. Prepara el dominio HTTPS de Amplify que usará el frontend.
+Confirma con el equipo la cuenta, los créditos, el presupuesto, la región y el permiso para crear recursos. Configura un perfil individual con credenciales temporales. Verifica el acceso a un modelo Bedrock compatible con Converse y a una voz en español de Polly en la región escogida. Prepara el dominio HTTPS de Amplify que usará el frontend.
 
 Desde la raíz del repositorio:
 
@@ -8,16 +8,24 @@ Desde la raíz del repositorio:
 aws sts get-caller-identity --profile postula
 sam validate --lint --template-file infrastructure/template.yaml
 sam build --use-container --template-file infrastructure/template.yaml
+foreach ($function in @('Api', 'Worker')) {
+    $localDatabaseCopy = Join-Path ".aws-sam/build/$function" 'postula.sqlite3'
+    if (Test-Path -LiteralPath $localDatabaseCopy) {
+        Remove-Item -LiteralPath $localDatabaseCopy -ErrorAction Stop
+    }
+}
 sam deploy --guided --profile postula
 ```
 
-Indica la región verificada y los parámetros AllowedOrigin, BedrockModelId, BedrockModelArn y PollyVoiceId. Para un perfil de inferencia, incluye también los ARN exactos de los modelos en las regiones autorizadas. Revisa el cambio de IAM antes de desplegar. Configura el presupuesto y las alertas de CloudWatch para errores y mensajes en la DLQ.
+Antes de publicar los artefactos generados, comprueba que no incluyan archivos de entorno, bases locales ni credenciales. El paso anterior retira del paquete la copia de la base SQLite por defecto y conserva la base del entorno local.
 
-Prueba el output ApiBase añadiendo /health. Conecta Amplify Hosting al repositorio autorizado, con frontend como raíz, fija Node 24 y configura VITE_API_BASE_URL con ApiBase. El build de Amplify requiere el lockfile generado y probado en un entorno con npm operativo. Configura una reescritura 200 de rutas SPA a /index.html que preserve los assets.
+Indica la región verificada y los parámetros AllowedOrigin, BedrockModelId, BedrockModelArn, PollyVoiceId y PollyEngine. Para Ohio (us-east-2), usa `PollyEngine=standard` con una voz en español confirmada mediante `aws polly describe-voices`. Para un perfil de inferencia, incluye también los ARN exactos de los modelos en las regiones autorizadas. Revisa el cambio de IAM antes de desplegar. Configura el presupuesto y las alertas de CloudWatch para errores y mensajes en la DLQ.
+
+Prueba el output ApiBase añadiendo /health. La demo usa una publicación manual de Amplify Hosting. Compila frontend con `VITE_API_BASE_URL` configurada al valor de ApiBase y sube un ZIP con el contenido de `dist` en la raíz del archivo. Amplify tiene una reescritura 200 de rutas SPA a /index.html que preserva los archivos estáticos. Para automatizar publicaciones futuras, conecta Amplify al repositorio autorizado, con frontend como raíz y Node 24.
 
 ## Ingestión de bases
 
-Ejecuta la CLI usando el Python con las dependencias del backend instaladas. Los ejemplos muestran el perfil postula. Sustituye REGIÓN y STACK por sus valores.
+Ejecuta la CLI usando el Python con las dependencias del backend instaladas. Si el perfil se creó mediante `aws login`, el Python desde el que se ejecuta la CLI necesita también `botocore[crt]`. Los ejemplos muestran el perfil postula. Para la demo usa `us-east-2` y `postulasinbarreras-demo` como región y stack.
 
 ```powershell
 python scripts/ingest_operator.py --profile postula --region REGIÓN --stack STACK submit contracts/fixtures/bases-horizonte.pdf

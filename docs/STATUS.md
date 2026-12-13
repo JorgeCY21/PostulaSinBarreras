@@ -1,5 +1,12 @@
 # Estado al 13 de diciembre de 2026
 
+## Despliegue de la demo en Ohio
+
+- CloudFormation terminó la creación de `postulasinbarreras-demo`. Se verificó que la API responde en modo AWS y permite el origen exacto de Amplify.
+- Amplify confirmó la publicación manual del frontend. La portada y la ruta directa de convocatorias respondieron con HTTP 200.
+- El primer trabajo con el PDF ficticio falló porque Bedrock devolvió definiciones del esquema junto con los datos y no representó correctamente las condiciones. Se cambió el prompt y se incrementó su versión para separar la caché. Una prueba directa posterior con Nova Lite produjo los tres requisitos obligatorios, dos condiciones excluyentes y citas de texto coincidentes.
+- El estado de la plataforma al momento del despliegue reemplaza las observaciones de entorno inicial que aparecen abajo.
+
 | Incremento | Implementación | Evidencia y límites |
 |---|---|---|
 | Especificación y repositorio | Copia de 590 líneas en docs/SPECIFICATION.md. Repositorio original en main, sin commits y con remoto origin | El intento de preparar el primer commit falló con permiso denegado al crear .git/index.lock. El historial incremental se conserva en un paquete Git separado |

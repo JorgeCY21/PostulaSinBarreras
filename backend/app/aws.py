@@ -20,6 +20,7 @@ class AwsStore:
         self.procedures = dynamodb.Table(os.environ["PROCEDURES_TABLE"])
         self.sessions = dynamodb.Table(os.environ["SESSIONS_TABLE"])
         self.voice = os.environ["POLLY_VOICE_ID"]
+        self.voice_engine = os.getenv("POLLY_ENGINE", "neural")
         self.s3 = boto3.client("s3")
         self.polly = boto3.client("polly")
 
@@ -122,7 +123,12 @@ class AwsStore:
     def audio(self, instruction, session_id):
         from app.main import fail
 
-        key = f"audio/{digest(instruction.encode())}/{self.voice}.mp3"
+        voice_cache_id = (
+            self.voice
+            if self.voice_engine == "neural"
+            else f"{self.voice_engine}-{self.voice}"
+        )
+        key = f"audio/{digest(instruction.encode())}/{voice_cache_id}.mp3"
         try:
             self.s3.head_object(Bucket=self.bucket, Key=key)
         except ClientError as error:
@@ -148,7 +154,7 @@ class AwsStore:
                 Text=instruction,
                 OutputFormat="mp3",
                 VoiceId=self.voice,
-                Engine="neural",
+                Engine=self.voice_engine,
             )
             with closing(reply["AudioStream"]) as stream:
                 self.s3.put_object(

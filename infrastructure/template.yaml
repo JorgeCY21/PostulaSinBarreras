@@ -16,6 +16,10 @@ Parameters:
     Description: ARNs exactos del modelo o perfil autorizado y sus modelos regionales.
   PollyVoiceId:
     Type: String
+  PollyEngine:
+    Type: String
+    Default: neural
+    AllowedValues: [standard, neural]
 Globals:
   Function:
     Runtime: python3.12
@@ -49,6 +53,7 @@ Resources:
         Variables:
           SESSIONS_TABLE: !Ref Sessions
           POLLY_VOICE_ID: !Ref PollyVoiceId
+          POLLY_ENGINE: !Ref PollyEngine
           ALLOWED_ORIGINS: !Ref AllowedOrigin
       Policies:
         - Statement:
