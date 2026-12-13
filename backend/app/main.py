@@ -1,0 +1,293 @@
+import hmac
+import os
+import secrets
+import time
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+
+from app.compiler import digest
+from app.domain import Closed, Key, Scalar, build_route
+from app.local import FIXTURES, LocalStore
+
+app = FastAPI(title="PostulaSinBarreras", version="1.0")
+api = "/api/v1"
+cloud = os.getenv("APP_ENV", "local") == "aws"
+if cloud:
+    from app.aws import AwsStore
+    from mangum import Mangum
+
+    store = AwsStore()
+    handler = Mangum(app, lifespan="off")
+else:
+    store = LocalStore()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(","),
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+Auth = Annotated[str | None, Header(alias="Authorization")]
+
+
+def fail(status, code, message):
+    raise HTTPException(status, {"code": code, "message": message})
+
+
+@app.exception_handler(HTTPException)
+async def app_error(request, error):
+    detail = (
+        error.detail
+        if isinstance(error.detail, dict)
+        else {
+            "code": "HTTP_ERROR",
+            "message": str(error.detail),
+        }
+    )
+    return JSONResponse(
+        {"error": {**detail, "request_id": str(uuid4())}}, status_code=error.status_code
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, error):
+    return JSONResponse(
+        {
+            "error": {
+                "code": "INVALID_REQUEST",
+                "message": "Revisa los datos enviados.",
+                "request_id": str(uuid4()),
+            }
+        },
+        status_code=400,
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request, error):
+    request_id = str(uuid4())
+    import logging
+
+    logging.error("request_failed id=%s type=%s", request_id, type(error).__name__)
+    return JSONResponse(
+        {
+            "error": {
+                "code": "SERVICE_ERROR",
+                "message": "Intenta de nuevo en unos momentos.",
+                "request_id": request_id,
+            }
+        },
+        status_code=503,
+    )
+
+
+class Start(Closed):
+    procedure_id: Key
+    version: Key
+
+
+class Revision(Closed):
+    revision: int
+
+
+class Answers(Revision):
+    answers: dict[Key, Scalar | None]
+
+
+class UpdateRequirement(Revision):
+    status: Literal["PENDING", "IN_PROGRESS", "COMPLETED"]
+
+
+class Position(Revision):
+    current_step: Key
+
+
+class Audio(Closed):
+    requirement_id: Key
+
+
+def lookup(procedure_id, version):
+    result = store.procedure(procedure_id, version)
+    if result is None:
+        fail(404, "PROCEDURE_NOT_FOUND", "Convocatoria no disponible.")
+    return result
+
+
+def get_session(session_id, auth):
+    if not auth or not auth.startswith("Bearer "):
+        fail(401, "SESSION_TOKEN_REQUIRED", "Se necesita autorización para continuar.")
+    data = store.get(session_id)
+    token = digest(auth[7:].encode())
+    if (
+        not data
+        or not hmac.compare_digest(data["token_hash"], token)
+        or data["expires_at"] <= time.time()
+    ):
+        fail(404, "SESSION_NOT_FOUND", "Esta sesión ya no está disponible.")
+    return data
+
+
+def view(session_id, data, procedure):
+    route, progress = build_route(procedure, data["answers"], data["completion"])
+    return {
+        "session_id": session_id,
+        "procedure_id": data["procedure_id"],
+        "version": data["version"],
+        "answers": data["answers"],
+        "current_step": data["current_step"],
+        "revision": data["revision"],
+        "route": route,
+        "progress": progress,
+    }
+
+
+def commit(session_id, data, previous, procedure):
+    data["revision"] += 1
+    if not store.save(session_id, data, previous):
+        fail(
+            409,
+            "REVISION_CONFLICT",
+            "El progreso cambió en otra pestaña. Actualiza e inténtalo otra vez.",
+        )
+    return view(session_id, data, procedure)
+
+
+def editable(session_id, authorization, revision):
+    data = get_session(session_id, authorization)
+    if data["revision"] != revision:
+        fail(
+            409,
+            "REVISION_CONFLICT",
+            "El progreso cambió en otra pestaña. Actualiza e inténtalo otra vez.",
+        )
+    procedure, _ = lookup(data["procedure_id"], data["version"])
+    return data, procedure
+
+
+@app.get(api + "/health")
+def health():
+    return {"status": "ok", "mode": store.mode}
+
+
+@app.get(api + "/procedures")
+def catalog(limit: int = Query(20, ge=1, le=50), cursor: str | None = None):
+    items, next_cursor = store.catalog(limit, cursor)
+    return {"items": items, "next_cursor": next_cursor}
+
+
+@app.get(api + "/procedures/{procedure_id}/versions/{version}")
+def details(procedure_id: str, version: str):
+    procedure, status = lookup(procedure_id, version)
+    return {**procedure.model_dump(exclude_unset=False), "status": status}
+
+
+@app.get(api + "/procedures/{procedure_id}/versions/{version}/source")
+def source(procedure_id: str, version: str):
+    lookup(procedure_id, version)
+    return {"url": store.source(procedure_id, version)}
+
+
+if not cloud:
+
+    @app.get(api + "/procedures/{procedure_id}/versions/{version}/source/file")
+    def local_source(procedure_id: str, version: str):
+        lookup(procedure_id, version)
+        return FileResponse(
+            FIXTURES / "bases-horizonte.pdf", media_type="application/pdf"
+        )
+
+
+@app.post(api + "/sessions", status_code=201)
+def start(body: Start):
+    procedure, _ = lookup(body.procedure_id, body.version)
+    token = secrets.token_urlsafe(32)
+    session_id = str(uuid4())
+    data = {
+        **body.model_dump(),
+        "token_hash": digest(token.encode()),
+        "answers": {},
+        "completion": {},
+        "revision": 0,
+        "current_step": None,
+        "expires_at": int(time.time()) + int(os.getenv("SESSION_TTL_SECONDS", 2592000)),
+    }
+    store.save(session_id, data)
+    return {**view(session_id, data, procedure), "token": token}
+
+
+@app.get(api + "/sessions/{session_id}")
+def session(session_id: str, authorization: Auth = None):
+    data = get_session(session_id, authorization)
+    procedure, _ = lookup(data["procedure_id"], data["version"])
+    return view(session_id, data, procedure)
+
+
+@app.put(api + "/sessions/{session_id}/answers")
+def answer(session_id: str, body: Answers, authorization: Auth = None):
+    data, procedure = editable(session_id, authorization, body.revision)
+    questions = {question.id: question for question in procedure.questions}
+    if any(
+        key not in questions or value is not None and not questions[key].accepts(value)
+        for key, value in body.answers.items()
+    ):
+        fail(422, "INVALID_ANSWER", "Alguna respuesta no corresponde a la pregunta.")
+    data["answers"] = {
+        key: value for key, value in body.answers.items() if value is not None
+    }
+    return commit(session_id, data, body.revision, procedure)
+
+
+@app.patch(api + "/sessions/{session_id}/requirements/{rid}")
+def update_requirement(
+    session_id: str, rid: str, body: UpdateRequirement, authorization: Auth = None
+):
+    data, procedure = editable(session_id, authorization, body.revision)
+    route, _ = build_route(procedure, data["answers"], data["completion"])
+    if not any(
+        item["id"] == rid
+        and item["applicability"] == "APPLICABLE"
+        and item["type"] != "INFORMATION"
+        for item in route
+    ):
+        fail(
+            422,
+            "INVALID_REQUIREMENT",
+            "Este paso requiere confirmación o no aplica a tu perfil.",
+        )
+    data["completion"][rid] = body.status
+    return commit(session_id, data, body.revision, procedure)
+
+
+@app.patch(api + "/sessions/{session_id}/position")
+def position(session_id: str, body: Position, authorization: Auth = None):
+    data, procedure = editable(session_id, authorization, body.revision)
+    if not any(item.id == body.current_step for item in procedure.requirements):
+        fail(404, "STEP_NOT_FOUND", "El paso no está disponible.")
+    data["current_step"] = body.current_step
+    return commit(session_id, data, body.revision, procedure)
+
+
+@app.post(api + "/sessions/{session_id}/audio")
+def audio(session_id: str, body: Audio, authorization: Auth = None):
+    data = get_session(session_id, authorization)
+    procedure, _ = lookup(data["procedure_id"], data["version"])
+    item = next(
+        (item for item in procedure.requirements if item.id == body.requirement_id),
+        None,
+    )
+    if item is None:
+        fail(404, "STEP_NOT_FOUND", "El paso no está disponible.")
+    if not cloud:
+        return {"status": "UNAVAILABLE_LOCAL"}
+    return {"audio_url": store.audio(item.simple_instruction, session_id)}
+
+
+@app.delete(api + "/sessions/{session_id}", status_code=204)
+def delete(session_id: str, authorization: Auth = None):
+    get_session(session_id, authorization)
+    store.delete(session_id)
