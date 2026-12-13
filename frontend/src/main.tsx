@@ -93,21 +93,20 @@ function Home() {
     <section className="card grid overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
       <div className="flex min-w-0 flex-col items-start justify-center gap-5 px-5 py-10 sm:px-10 sm:py-14 xl:px-14 xl:py-20">
         <p className="eyebrow">Oportunidades educativas</p>
-        <h1 className="max-w-[12ch] text-[clamp(2.35rem,5vw,4.5rem)]">Prepara tu postulación, <span className="text-accent">paso a paso.</span></h1>
+        <h1 className="max-w-[17ch] text-[clamp(2.25rem,4.5vw,4rem)]">Prepara tu postulación, <span className="text-accent">paso a paso.</span></h1>
         <p className="lead">Entiende las bases, identifica qué requisitos aplican a tu situación y organiza lo que tienes pendiente.</p>
         <div className="actions mt-2">
           <Link className="action primary" to="/convocatorias">Ver convocatorias <ArrowRight aria-hidden /></Link>
           {stored && <Link className="action" to={'/postulacion/' + stored.id + '/ruta'}>Continuar mi postulación</Link>}
         </div>
       </div>
-      <div aria-hidden="true" className="relative hidden min-w-0 place-items-center overflow-hidden bg-[#202c75] px-8 py-10 text-[#eef0ff] sm:grid lg:px-9 xl:px-12">
-        <div className="pointer-events-none absolute inset-0 opacity-40 [background-image:radial-gradient(#8998ef_1px,transparent_1px)] [background-size:20px_20px]" />
-        <div className="relative w-full max-w-sm rounded-[1.4rem] border border-white/25 bg-[#293784] p-3 shadow-2xl">
-          <div className="flex items-center gap-2 px-2 py-2 text-xs font-semibold"><Layers3 className="size-4" /> Vista previa de una ruta</div>
-          <div className="space-y-3 rounded-xl bg-paper p-4 text-ink sm:p-5">
+      <div aria-hidden="true" className="hidden min-w-0 place-items-center bg-tint p-8 text-ink lg:grid xl:p-12">
+        <div className="w-full max-w-sm space-y-2">
+          <div className="flex items-center gap-2 px-1 py-2 text-xs font-semibold text-muted"><Layers3 className="size-4" /> Vista previa de una ruta</div>
+          <div className="space-y-4 rounded-2xl bg-paper p-5 text-ink shadow-panel sm:p-6">
             <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-accent"><ClipboardList className="size-5" /></span><div><p className="text-xs font-semibold text-muted">Lista de preparación</p><p className="font-extrabold tracking-tight">Mi ruta de postulación</p></div></div>
             <div className="h-1.5 rounded-full bg-tint"><div className="h-full w-1/2 rounded-full bg-accent" /></div>
-            {['Formulario de postulación', 'Constancia de estudios'].map((label, index) => <div key={label} className="flex items-center gap-2.5 rounded-lg border border-line p-2.5 text-sm font-semibold">
+            {['Formulario de postulación', 'Constancia de estudios'].map((label, index) => <div key={label} className="flex items-center gap-2.5 rounded-lg bg-canvas px-3 py-2.5 text-sm font-semibold">
               {index === 0 ? <CheckCircle2 className="size-4 shrink-0 text-positive" /> : <FileText className="size-4 shrink-0 text-accent" />}{label}
             </div>)}
           </div>
