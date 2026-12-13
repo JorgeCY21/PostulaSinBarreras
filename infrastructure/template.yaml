@@ -1,0 +1,228 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Parameters:
+  Environment:
+    Type: String
+    Default: demo
+    AllowedValues: [demo, production]
+  AllowedOrigin:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+$'
+  BedrockModelId:
+    Type: String
+    MinLength: 1
+  BedrockModelArn:
+    Type: CommaDelimitedList
+    Description: ARNs exactos del modelo o perfil autorizado y sus modelos regionales.
+  PollyVoiceId:
+    Type: String
+Globals:
+  Function:
+    Runtime: python3.12
+    Environment:
+      Variables:
+        APP_ENV: aws
+        S3_BUCKET: !Ref Documents
+        PROCEDURES_TABLE: !Ref Procedures
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 5
+        ThrottlingBurstLimit: 10
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [Content-Type, Authorization]
+      Tags:
+        Environment: !Ref Environment
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: app.main.handler
+      MemorySize: 512
+      Timeout: 25
+      Environment:
+        Variables:
+          SESSIONS_TABLE: !Ref Sessions
+          POLLY_VOICE_ID: !Ref PollyVoiceId
+          ALLOWED_ORIGINS: !Ref AllowedOrigin
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt Procedures.Arn
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: !Sub '${Procedures.Arn}/index/catalog'
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt Sessions.Arn
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource:
+                - !Sub '${Documents.Arn}/sources/*'
+                - !Sub '${Documents.Arn}/procedures/*'
+                - !Sub '${Documents.Arn}/audio/*'
+            - Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt Documents.Arn
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${Documents.Arn}/audio/*'
+            - Effect: Allow
+              Action: polly:SynthesizeSpeech
+              Resource: '*'
+      Events:
+        Default:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+  Worker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/
+      Handler: app.worker.handler
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: 2
+      Environment:
+        Variables:
+          JOBS_TABLE: !Ref Jobs
+          CACHE_TABLE: !Ref Cache
+          BEDROCK_MODEL_ID: !Ref BedrockModelId
+          BEDROCK_MAX_TOKENS: '4000'
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt Queue.QueueName
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+              Resource: !GetAtt Jobs.Arn
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
+              Resource: !GetAtt Cache.Arn
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt Procedures.Arn
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${Documents.Arn}/sources/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${Documents.Arn}/procedures/*'
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: !Ref BedrockModelArn
+      Events:
+        Work:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt Queue.Arn
+            BatchSize: 1
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Api}'
+      RetentionInDays: 7
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Worker}'
+      RetentionInDays: 7
+  Queue:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+      VisibilityTimeout: 1800
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt DeadLetter.Arn
+        maxReceiveCount: 3
+  DeadLetter:
+    Type: AWS::SQS::Queue
+    Properties:
+      SqsManagedSseEnabled: true
+  Documents:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - {Id: ExpireAudio, Prefix: audio/, ExpirationInDays: 30, Status: Enabled}
+  DocumentsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Documents
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Documents.Arn, !Sub '${Documents.Arn}/*']
+            Condition:
+              Bool: {'aws:SecureTransport': 'false'}
+  Procedures:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: procedure_id, AttributeType: S}
+        - {AttributeName: version, AttributeType: S}
+        - {AttributeName: publication, AttributeType: S}
+      KeySchema:
+        - {AttributeName: procedure_id, KeyType: HASH}
+        - {AttributeName: version, KeyType: RANGE}
+      GlobalSecondaryIndexes:
+        - IndexName: catalog
+          KeySchema:
+            - {AttributeName: publication, KeyType: HASH}
+            - {AttributeName: procedure_id, KeyType: RANGE}
+          Projection: {ProjectionType: ALL}
+  Sessions:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: session_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: session_id, KeyType: HASH}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+  Jobs:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: job_id, AttributeType: S}
+      KeySchema:
+        - {AttributeName: job_id, KeyType: HASH}
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
+  Cache:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: cache_key, AttributeType: S}
+      KeySchema:
+        - {AttributeName: cache_key, KeyType: HASH}
+Outputs:
+  ApiBase:
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/api/v1'
+  BucketName:
+    Value: !Ref Documents
+  JobsName:
+    Value: !Ref Jobs
+  ProceduresName:
+    Value: !Ref Procedures
+  QueueUrl:
+    Value: !Ref Queue
