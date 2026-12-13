@@ -9,15 +9,15 @@ from pypdf import PdfReader
 from app.domain import Procedure
 
 MAX_BYTES = 10 * 1024 * 1024
-PROMPT_VERSION = "6"
-EXTRACTOR_VERSION = "pypdf-1"
+PROMPT_VERSION = "7"
+EXTRACTOR_VERSION = "pypdf-textract-1"
 
 
 class InvalidPDF(ValueError):
     pass
 
 
-def extract_pages(data):
+def extract_pages(data, recover_pages=None):
     if len(data) > MAX_BYTES:
         raise InvalidPDF("El PDF supera los 10 MB.")
     if not data.startswith(b"%PDF-"):
@@ -31,6 +31,8 @@ def extract_pages(data):
         raise
     except Exception as exc:
         raise InvalidPDF("No pudimos leer el PDF.") from exc
+    if recover_pages is not None and any(not page.strip() for page in pages):
+        pages = recover_pages(pages)
     if not any(page.strip() for page in pages):
         raise InvalidPDF(
             "El PDF no contiene texto seleccionable. Usa las bases digitales."

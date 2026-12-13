@@ -67,6 +67,9 @@ class Requirement(Closed):
     type: Literal["DOCUMENT", "ACTION", "CONDITION", "INFORMATION"]
     mandatory: bool
     simple_instruction: Text
+    steps: list[Annotated[str, Field(min_length=1, max_length=240)]] = Field(
+        default_factory=list, max_length=4
+    )
     condition: Condition | None
     sources: list[Source] = Field(max_length=8)
     dependencies: list[Key] = Field(default_factory=list, max_length=30)
@@ -74,6 +77,9 @@ class Requirement(Closed):
     verification_status: Literal["UNREVIEWED", "NEEDS_REVIEW", "TEXT_MATCHED"] = (
         "UNREVIEWED"
     )
+
+    def instruction_for_audio(self):
+        return " ".join([self.simple_instruction, *self.steps])
 
 
 class Deadline(Closed):

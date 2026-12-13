@@ -373,7 +373,7 @@ def audio(session_id: str, body: Audio, authorization: Auth = None):
         fail(404, "STEP_NOT_FOUND", "El paso no está disponible.")
     if not cloud:
         return {"status": "UNAVAILABLE_LOCAL"}
-    return {"audio_url": store.audio(item.simple_instruction, session_id)}
+    return {"audio_url": store.audio(item.instruction_for_audio(), session_id)}
 
 
 @app.delete(api + "/sessions/{session_id}", status_code=204)

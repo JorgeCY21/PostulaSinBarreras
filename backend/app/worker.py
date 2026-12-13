@@ -16,6 +16,7 @@ from app.compiler import (
     compile_procedure,
     extract_pages,
 )
+from app.ocr import recover_scanned_pages
 
 LOG = logging.getLogger(__name__)
 LOG.setLevel(logging.INFO)
@@ -35,7 +36,19 @@ SYSTEM = (
     "para preguntas enum debe coincidir con el código de la opción. "
     "Conserva espacios, acentos y nombres completos únicamente en label y textos descriptivos.\n"
     "Cada requisito incluye id, title, type, mandatory (booleano), simple_instruction, "
-    "condition y sources. condition es null o un objeto con op, field y value; "
+    "steps, condition y sources. En title usa un nombre breve y reconocible, como "
+    "«Documento de identidad» o «Inscripción en línea». En simple_instruction explica "
+    "en una sola frase qué debe tener listo la persona. En steps da hasta cuatro pasos "
+    "ordenados, de hasta 240 caracteres cada uno, en segunda persona y con una acción "
+    "concreta por paso. Piensa en alguien que postula por primera vez. Indica qué "
+    "conseguir o abrir, qué datos completar, qué formato usar, dónde entregarlo y "
+    "qué revisar antes de continuar, solo cuando las bases den esos detalles. Conserva "
+    "nombres de anexos, enlaces, datos y canales tal como aparecen en las fuentes. "
+    "Si falta un dato indispensable, di qué dato falta y remite al canal oficial "
+    "si está identificado. Nunca inventes botones, plazos, trámites ni direcciones. "
+    "Para una condición de participación explica cómo comprobarla. Si una nota "
+    "informativa no requiere acciones, usa steps:[]. "
+    "condition es null o un objeto con op, field y value; "
     "op puede ser EQ y field debe ser el id de una pregunta propia de este documento. "
     "Cada fuente contiene page (entero) y excerpt (cita literal). "
     "El type del requisito va en MAYÚSCULAS: DOCUMENT para un documento que se debe "
@@ -84,7 +97,7 @@ def extract_with_bedrock(client, model, max_tokens, pages):
         stop = result.get("stopReason")
         if stop == "max_tokens":
             token_limit = min(max_tokens + 2000, 6000)
-            correction = "\nUsa JSON compacto, instrucciones breves y citas concisas, sin omitir obligaciones."
+            correction = "\nUsa JSON compacto y citas concisas. Conserva los pasos concretos y todas las obligaciones."
             public_error = "El análisis quedó incompleto. Sube solo las páginas de requisitos y fechas en un PDF."
             LOG.warning("bedrock_output_incomplete attempt=%d", attempt + 1)
             continue
@@ -226,7 +239,12 @@ def handler(event, context):
                 ExpressionAttributeValues={":processing": "PROCESSING", ":now": now},
             )
             acquired = True
-            pages = extract_pages(data)
+            pages = extract_pages(
+                data,
+                recover_pages=lambda native: recover_scanned_pages(
+                    boto3.client("textract"), bucket, job["source_key"], job_id, native
+                ),
+            )
             procedure = extract_with_bedrock(
                 boto3.client("bedrock-runtime"), model, max_tokens, pages
             )

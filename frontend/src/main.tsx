@@ -253,7 +253,7 @@ function AudioPlayer({ id, token, item }: { id: string; token: string; item: Req
       const result = await api<{ audio_url?: string }>(sessionPath(id) + '/audio', 'POST', { requirement_id: item.id }, token)
       if (result.audio_url) setAudio(result.audio_url)
       else if ('speechSynthesis' in window) {
-        const speech = new SpeechSynthesisUtterance(item.simple_instruction)
+        const speech = new SpeechSynthesisUtterance([item.simple_instruction, ...(item.steps ?? [])].join(' '))
         speech.lang = 'es-PE'
         speech.onerror = () => setNotice('El navegador no pudo reproducir la instrucción.')
         window.speechSynthesis.cancel()
@@ -319,7 +319,11 @@ function Guided() {
         <h1>{item.title}</h1>
         <Status item={item} />
         <div className="space-y-2 rounded-xl bg-tint p-4 sm:p-5">
-          <h2>Instrucción orientativa</h2><p>{item.simple_instruction}</p>
+          <h2>{item.steps?.length ? 'Cómo hacerlo paso a paso' : 'Qué necesitas hacer'}</h2>
+          <p>{item.simple_instruction}</p>
+          {!!item.steps?.length && <ol className="list-decimal space-y-2 pl-6">
+            {item.steps.map((instruction, index) => <li key={index} className="wrap-anywhere pl-1">{instruction}</li>)}
+          </ol>}
           <AudioPlayer key={rid} id={id} token={token} item={item} />
         </div>
         <p className="text-sm text-muted">Tu marca registra lo que preparaste. La institución revisará tu postulación.</p>
@@ -358,7 +362,7 @@ function Guided() {
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent"><FileText aria-hidden className="size-4" /></span>
               <div className="min-w-0 space-y-1"><p className="font-bold wrap-anywhere">{step.title}</p><Status item={step} /></div>
             </div>
-            {step.applicability !== 'NOT_APPLICABLE' && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Abrir: ' + step.title}>Abrir <ArrowRight aria-hidden /></button>}
+            {step.applicability !== 'NOT_APPLICABLE' && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Ver guía de ' + step.title}>Ver guía <ArrowRight aria-hidden /></button>}
           </li>)}
         </ul>
       </div>

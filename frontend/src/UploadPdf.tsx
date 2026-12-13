@@ -54,7 +54,7 @@ export function UploadPdf() {
   return <section className="panel">
     <div className="section-title"><FileUp aria-hidden /><h1>Subir bases PDF</h1></div>
     <p className="lead">Sube las bases de una convocatoria para encontrar sus requisitos y preparar tu ruta.</p>
-    <p className="notice">Usa solo bases públicas y en formato PDF con texto seleccionable. Evita documentos personales. El análisis usa IA y el acceso a esta carga vence en siete días.</p>
+    <p className="notice">Sube las bases públicas en PDF, con texto seleccionable o un escaneo legible. Evita documentos personales. El análisis usa IA y el acceso a esta carga vence en siete días.</p>
     <form className="question" onSubmit={submit}>
       <label htmlFor="public-pdf">Archivo PDF (máximo 2 MB)</label>
       <input id="public-pdf" type="file" accept="application/pdf,.pdf" onChange={event => { setFile(event.currentTarget.files?.[0]); setError('') }} required disabled={busy || active} />

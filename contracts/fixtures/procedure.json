@@ -27,6 +27,11 @@
       "type": "DOCUMENT",
       "mandatory": true,
       "simple_instruction": "Completa el formulario con los datos que te solicita la institución.",
+      "steps": [
+        "Solicita al Instituto Horizonte el formulario de postulación. Las bases de demostración no indican dónde descargarlo.",
+        "Abre el formulario y completa los campos que te pide.",
+        "Revisa si quedó algún campo obligatorio vacío antes de darlo por preparado."
+      ],
       "condition": null,
       "sources": [
         {
@@ -41,6 +46,10 @@
       "type": "DOCUMENT",
       "mandatory": true,
       "simple_instruction": "Pide a tu centro de estudios una constancia de matrícula vigente.",
+      "steps": [
+        "Solicita en tu centro de estudios una constancia de matrícula del periodo en curso.",
+        "Cuando la recibas, comprueba que el periodo indicado coincida con el que estás cursando."
+      ],
       "condition": {
         "op": "EQ",
         "field": "academic_status",
@@ -59,6 +68,10 @@
       "type": "DOCUMENT",
       "mandatory": true,
       "simple_instruction": "Pide a tu centro de estudios un documento que confirme que terminaste tus estudios.",
+      "steps": [
+        "Solicita a tu centro de estudios una constancia de egreso.",
+        "Cuando la recibas, comprueba que indique que terminaste tus estudios y que tu nombre esté bien escrito."
+      ],
       "condition": {
         "op": "EQ",
         "field": "academic_status",

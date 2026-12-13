@@ -138,6 +138,9 @@ Resources:
             - Effect: Allow
               Action: bedrock:InvokeModel
               Resource: !Ref BedrockModelArn
+            - Effect: Allow
+              Action: [textract:StartDocumentTextDetection, textract:GetDocumentTextDetection]
+              Resource: '*'
       Events:
         Work:
           Type: SQS

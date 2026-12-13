@@ -25,6 +25,8 @@ Prueba el output ApiBase añadiendo /health. La demo usa una publicación manual
 
 ## Ingestión de bases
 
+El worker usa Amazon Textract cuando encuentra páginas sin texto seleccionable. Se ejecuta en la misma región del bucket y completa el texto por página antes de enviar las bases a Bedrock. Después de desplegar, prueba también con un PDF escaneado y compara las citas de la guía con sus páginas originales.
+
 Ejecuta la CLI usando el Python con las dependencias del backend instaladas. Si el perfil se creó mediante `aws login`, el Python desde el que se ejecuta la CLI necesita también `botocore[crt]`. Los ejemplos muestran el perfil postula. Para la demo usa `us-east-2` y `postulasinbarreras-demo` como región y stack.
 
 ```powershell
