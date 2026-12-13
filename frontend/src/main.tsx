@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, CircleAlert, CircleHelp, ClipboardList, Contrast, ExternalLink, FileText, GraduationCap, Headphones, Layers3, ListChecks, LoaderCircle, LockKeyhole, Route as RouteIcon, SlidersHorizontal, Type } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCircle2, CircleAlert, CircleHelp, Contrast, ExternalLink, FileText, GraduationCap, Headphones, ListChecks, LoaderCircle, LockKeyhole, Route as RouteIcon, SlidersHorizontal, Type } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { api, ApiError, pathFor, sessionPath, sourceURL, type Answer, type Evidence, type Procedure, type Requirement, type Session, type Summary } from './api'
+import studentPhoto from './assets/postulante.webp'
 import './style.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -23,8 +24,8 @@ function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
 }
 
 function Loading({ children }: { children: string }) {
-  return <div role="status" className="card flex min-h-52 items-center justify-center gap-3 p-5 text-center text-sm text-muted">
-    <LoaderCircle aria-hidden className="size-5 shrink-0 text-accent motion-safe:animate-spin" />{children}
+  return <div role="status" className="card loading-panel">
+    <span className="loading-lines" aria-hidden="true"><i /><i /><i /></span><span>{children}</span>
   </div>
 }
 
@@ -43,7 +44,10 @@ function Shell() {
   const [size, setSize] = useState(localStorage.getItem('postula.size') === 'large')
   const [contrast, setContrast] = useState(localStorage.getItem('postula.contrast') === 'on')
   const health = useQuery({ queryKey: ['health'], queryFn: () => api<{ mode: string }>('/health') })
-  useEffect(() => { main.current?.focus() }, [location.pathname])
+  useEffect(() => {
+    main.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [location.pathname])
   useEffect(() => {
     document.documentElement.classList.toggle('large', size)
     document.documentElement.classList.toggle('contrast', contrast)
@@ -52,8 +56,8 @@ function Shell() {
   }, [size, contrast])
   return <>
     <a className="skip" href="#contenido">Saltar al contenido</a>
-    <header className="border-b border-line bg-paper"><div className="bar">
-      <Link className="brand" to="/"><span className="brand-mark"><GraduationCap aria-hidden className="size-5" /></span><span>PostulaSinBarreras</span></Link>
+    <header className="site-header"><div className="bar">
+      <Link className="brand" to="/"><span className="brand-mark"><ArrowUpRight aria-hidden className="size-5" /></span><span>PostulaSinBarreras</span></Link>
       <nav aria-label="Navegación principal" className="order-3 flex w-full flex-wrap gap-1 border-t border-line pt-2 sm:order-none sm:w-auto sm:border-0 sm:pt-0">
         <NavLink className="nav-link" to="/" end>Inicio</NavLink>
         <NavLink className="nav-link" to="/convocatorias">Convocatorias</NavLink>
@@ -65,7 +69,7 @@ function Shell() {
       </div>
     </div></header>
     <main id="contenido" className="site-frame min-h-[75vh] py-6 outline-none sm:py-9" tabIndex={-1} ref={main}>
-      {health.data?.mode === 'local' && <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+      {health.data?.mode === 'local' && <div className="mode-line">
         <span className="pill"><span aria-hidden className="size-1.5 rounded-full bg-caution" /> Modo local</span>
         <span>Convocatoria ficticia y extracción de ejemplo. AWS está desactivado.</span>
       </div>}
@@ -85,38 +89,34 @@ function Shell() {
 function Home() {
   const stored = access()
   const features = [
-    { Icon: BookOpen, title: 'Consulta las bases', copy: 'Contrasta cada requisito con su página en el documento original.' },
-    { Icon: RouteIcon, title: 'Encuentra tu ruta', copy: 'Responde preguntas breves para identificar los pasos que te corresponden.' },
-    { Icon: ListChecks, title: 'Guarda tu avance', copy: 'Marca lo que preparaste y retoma tu lista en este navegador.' },
+    { Icon: BookOpen, title: 'Consulta las bases', copy: 'Encuentra la página original que respalda cada requisito.' },
+    { Icon: RouteIcon, title: 'Arma tu ruta', copy: 'Responde unas preguntas y revisa los pasos que aplican a ti.' },
+    { Icon: ListChecks, title: 'Guarda tu avance', copy: 'Marca lo que preparaste y retoma tu lista cuando quieras.' },
   ]
+
   return <>
-    <section className="card grid overflow-hidden lg:grid-cols-[1.08fr_0.92fr]">
-      <div className="flex min-w-0 flex-col items-start justify-center gap-5 px-5 py-10 sm:px-10 sm:py-14 xl:px-14 xl:py-20">
-        <p className="eyebrow">Oportunidades educativas</p>
-        <h1 className="max-w-[17ch] text-[clamp(2.25rem,4.5vw,4rem)]">Prepara tu postulación, <span className="text-accent">paso a paso.</span></h1>
-        <p className="lead">Entiende las bases, identifica qué requisitos aplican a tu situación y organiza lo que tienes pendiente.</p>
-        <div className="actions mt-2">
-          <Link className="action primary" to="/convocatorias">Ver convocatorias <ArrowRight aria-hidden /></Link>
-          {stored && <Link className="action" to={'/postulacion/' + stored.id + '/ruta'}>Continuar mi postulación</Link>}
+    <section className="hero-stage" aria-labelledby="inicio-titulo">
+      <div className="hero-copy">
+        <p className="hero-kicker">Convocatorias educativas</p>
+        <h1 id="inicio-titulo">Postula a tu próxima <em>oportunidad.</em></h1>
+        <p className="hero-lead">Entiende las bases, identifica tus requisitos y prepara tu postulación a tu ritmo.</p>
+        <div className="actions hero-actions">
+          <Link className="action primary" to="/convocatorias">Explorar convocatorias <ArrowUpRight aria-hidden /></Link>
+          {stored && <Link className="action hero-secondary" to={'/postulacion/' + stored.id + '/ruta'}>Retomar mi postulación <ArrowRight aria-hidden /></Link>}
         </div>
       </div>
-      <div aria-hidden="true" className="hidden min-w-0 place-items-center bg-tint p-8 text-ink lg:grid xl:p-12">
-        <div className="w-full max-w-sm space-y-2">
-          <div className="flex items-center gap-2 px-1 py-2 text-xs font-semibold text-muted"><Layers3 className="size-4" /> Vista previa de una ruta</div>
-          <div className="space-y-4 rounded-2xl bg-paper p-5 text-ink shadow-panel sm:p-6">
-            <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-accent"><ClipboardList className="size-5" /></span><div><p className="text-xs font-semibold text-muted">Lista de preparación</p><p className="font-extrabold tracking-tight">Mi ruta de postulación</p></div></div>
-            <div className="h-1.5 rounded-full bg-tint"><div className="h-full w-1/2 rounded-full bg-accent" /></div>
-            {['Formulario de postulación', 'Constancia de estudios'].map((label, index) => <div key={label} className="flex items-center gap-2.5 rounded-lg bg-canvas px-3 py-2.5 text-sm font-semibold">
-              {index === 0 ? <CheckCircle2 className="size-4 shrink-0 text-positive" /> : <FileText className="size-4 shrink-0 text-accent" />}{label}
-            </div>)}
-          </div>
+      <figure className="hero-visual" aria-hidden="true">
+        <img src={studentPhoto} alt="" width="1536" height="1024" fetchPriority="high" />
+        <div className="hero-visual-caption">
+          <span className="hero-caption-icon"><RouteIcon aria-hidden /></span>
+          <span className="font-extrabold">Tu ruta de postulación</span>
         </div>
-      </div>
+      </figure>
     </section>
-    <section className="mt-5 grid gap-3 md:grid-cols-3" aria-label="Qué puedes hacer">
-      {features.map(({ Icon, title, copy }) => <article key={title} className="card flex items-start gap-4 p-5 sm:p-6">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-tint text-accent"><Icon aria-hidden className="size-5" /></span>
-        <div className="min-w-0 space-y-1"><h2 className="text-base sm:text-base">{title}</h2><p className="text-sm text-muted">{copy}</p></div>
+    <section className="feature-band" aria-label="Cómo funciona">
+      {features.map(({ Icon, title, copy }) => <article key={title}>
+        <span className="feature-icon"><Icon aria-hidden /></span>
+        <div className="min-w-0"><h2>{title}</h2><p>{copy}</p></div>
       </article>)}
     </section>
   </>
@@ -127,7 +127,7 @@ function Catalog() {
   return <>
     <div className="page-heading"><h1>Convocatorias</h1><p className="lead">Elige una oportunidad educativa y revisa sus bases para empezar.</p></div>
     {query.isPending ? <Loading>Cargando convocatorias…</Loading> : query.isError ? <ErrorBox error={query.error} retry={() => void query.refetch()} /> :
-      <><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{query.data.items.map(item => <article key={item.procedure_id + item.version} className="card flex flex-col items-start gap-4 p-5 transition-colors hover:border-accent/40 motion-reduce:transition-none sm:p-6">
+      <><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{query.data.items.map(item => <article key={item.procedure_id + item.version} className="card opportunity-card flex flex-col items-start gap-4 p-5 sm:p-7">
         <span className="grid size-11 place-items-center rounded-xl bg-tint text-accent"><GraduationCap aria-hidden className="size-5" /></span>
         <div className="min-w-0 space-y-1"><p className="text-xs font-semibold text-muted">{item.institution || 'Institución por confirmar'}</p><h2 className="text-2xl sm:text-2xl">{item.title}</h2></div>
         {item.description && <p className="flex-1 text-sm text-muted">{item.description}</p>}
@@ -189,7 +189,7 @@ function Details() {
   return <>
     <Link className="back-link mb-3" to="/convocatorias"><ArrowLeft aria-hidden /> Convocatorias</Link>
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,22rem)]">
-      <section className="card space-y-5 p-5 sm:p-8 lg:p-10">
+      <section className="card editorial-panel space-y-5 p-5 sm:p-8 lg:p-10">
         <p className="eyebrow">{item.institution || 'Institución por confirmar'}</p>
         <h1>{item.title}</h1>
         {item.description && <p className="lead">{item.description}</p>}
@@ -311,7 +311,7 @@ function Guided() {
   if (rid) return item ? <div className="mx-auto max-w-5xl space-y-3">
     <Link className="back-link" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,21rem)]">
-      <section className="card space-y-5 p-5 sm:p-8">
+      <section className="card editorial-panel space-y-5 p-5 sm:p-8">
         <p className="eyebrow">Paso {stepIndex + 1} de {steps.length}</p>
         <h1>{item.title}</h1>
         <Status item={item} />
@@ -359,12 +359,13 @@ function Guided() {
           </li>)}
         </ul>
       </div>
-      <div className="card row-start-1 space-y-4 p-5 sm:p-6 lg:col-start-2">
+      <div className="advance-panel card row-start-1 space-y-4 p-5 sm:p-6 lg:col-start-2">
         <div className="section-title"><CheckCircle2 aria-hidden /><h2>Tu avance</h2></div>
         <div className="space-y-3" aria-live="polite">
           {progress.percent === null ? <p className="text-sm text-muted">Sin requisitos aplicables confirmados.</p> : <>
             <label className="flex flex-wrap items-end justify-between gap-2 text-sm text-muted" htmlFor="advance"><span>{progress.completed} de {progress.applicable} preparados</span><strong className="text-2xl leading-none text-ink tabular-nums">{progress.percent}%</strong></label>
-            <progress className="progress-track" id="advance" max={100} value={progress.percent} />
+            <progress className="sr-only" id="advance" max={100} value={progress.percent} />
+            <div className="progress-track" aria-hidden="true"><span style={{ width: progress.percent + '%' }} /></div>
           </>}
           <dl className="grid grid-cols-2 gap-2">
             {metrics.map(([label, value]) => <div key={label} className="rounded-lg border border-line bg-canvas px-3 py-2"><dt className="text-xs text-muted">{label}</dt><dd className="text-lg font-bold tabular-nums">{value}</dd></div>)}
