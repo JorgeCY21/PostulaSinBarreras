@@ -1,0 +1,184 @@
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app.compiler import InvalidPDF, cache_key, compile_procedure, extract_pages
+from app.local import FIXTURES
+from app.main import app, store
+
+PREFIX = "/api/v1"
+PROC = PREFIX + "/procedures/beca-horizonte/versions/v1"
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(store, "path", tmp_path / "test.sqlite3")
+    return TestClient(app)
+
+
+def start(client):
+    response = client.post(
+        PREFIX + "/sessions", json={"procedure_id": "beca-horizonte", "version": "v1"}
+    )
+    assert response.status_code == 201
+    session = response.json()
+    return (
+        PREFIX + "/sessions/" + session["session_id"],
+        {"Authorization": "Bearer " + session["token"]},
+        session,
+    )
+
+
+def private_status(session, requirement):
+    return next(
+        item["applicability"] for item in session["route"] if item["id"] == requirement
+    )
+
+
+def test_same_procedure_two_profiles(client):
+    assert (
+        client.get(PREFIX + "/procedures").json()["items"][0]["procedure_id"]
+        == "beca-horizonte"
+    )
+    for profile, applies, excluded in [
+        ("ENROLLED", "REQ-002", "REQ-003"),
+        ("GRADUATED", "REQ-003", "REQ-002"),
+    ]:
+        base, headers, session = start(client)
+        assert private_status(session, applies) == "UNDETERMINED"
+        response = client.put(
+            base + "/answers",
+            headers=headers,
+            json={
+                "revision": 0,
+                "answers": {"academic_status": profile},
+            },
+        )
+        assert response.status_code == 200
+        session = response.json()
+        assert private_status(session, applies) == "APPLICABLE"
+        assert private_status(session, excluded) == "NOT_APPLICABLE"
+        assert session["progress"]["applicable"] == 2
+
+
+def test_session_resume_conflict_audio_and_deletion(client):
+    base, headers, _ = start(client)
+    assert client.get(base).status_code == 401
+    assert (
+        client.get(base, headers={"Authorization": "Bearer wrong"}).status_code == 404
+    )
+    assert (
+        client.patch(
+            base + "/requirements/REQ-002",
+            headers=headers,
+            json={
+                "revision": 0,
+                "status": "COMPLETED",
+            },
+        ).status_code
+        == 422
+    )
+    result = client.patch(
+        base + "/requirements/REQ-001",
+        headers=headers,
+        json={
+            "revision": 0,
+            "status": "COMPLETED",
+        },
+    )
+    assert result.status_code == 200
+    assert result.json()["progress"]["percent"] == 100
+    assert result.json()["progress"]["undetermined"] == 2
+    position = {"revision": 1, "current_step": "REQ-001"}
+    assert (
+        client.patch(base + "/position", headers=headers, json=position).status_code
+        == 200
+    )
+    assert (
+        client.patch(base + "/position", headers=headers, json=position).status_code
+        == 409
+    )
+    resumed = TestClient(app).get(base, headers=headers).json()
+    assert resumed["progress"]["completed"] == 1
+    assert resumed["current_step"] == "REQ-001"
+    assert "token_hash" not in resumed
+    audio = client.post(
+        base + "/audio", headers=headers, json={"requirement_id": "REQ-001"}
+    )
+    assert audio.json() == {"status": "UNAVAILABLE_LOCAL"}
+    assert client.delete(base, headers=headers).status_code == 204
+    assert client.get(base, headers=headers).status_code == 404
+
+
+def test_original_source_and_reference(client):
+    source = client.get(PROC + "/source").json()["url"]
+    data = client.get(source).content
+    assert data.startswith(b"%PDF-")
+    details = client.get(PROC).json()
+    for item in details["requirements"]:
+        assert item["verification_status"] == "TEXT_MATCHED"
+    assert details["dates"][0]["literal"] == "31 de enero de 2027"
+    assert (
+        client.get(source.replace("beca-horizonte", "private-file")).status_code == 404
+    )
+
+
+def test_pipeline_rejects_bad_pdf_and_invalid_model():
+    with pytest.raises(InvalidPDF):
+        extract_pages(b"hello")
+    with pytest.raises(InvalidPDF):
+        extract_pages(b"%PDF-1.4\ncorrupt")
+    with pytest.raises(ValidationError):
+        compile_procedure(["example"], '{"unknown":true}')
+
+
+def test_fabricated_reference_and_cache_config():
+    data = (FIXTURES / "bases-horizonte.pdf").read_bytes()
+    model_json = (FIXTURES / "procedure.json").read_text(encoding="utf-8")
+    procedure = compile_procedure(extract_pages(data), model_json)
+    item = procedure.requirements[0]
+    bad_json = model_json.replace(item.sources[0].excerpt, "La cita inventada")
+    result = compile_procedure(extract_pages(data), bad_json)
+    assert result.requirements[0].verification_status == "NEEDS_REVIEW"
+    assert cache_key(data, {"model": "a"}) == cache_key(data, {"model": "a"})
+    assert cache_key(data, {"model": "a"}) != cache_key(data, {"model": "b"})
+
+
+def test_compound_rules_unknown_and_strict_types():
+    import json
+
+    from app.domain import Procedure, build_route
+
+    data = json.loads((FIXTURES / "procedure.json").read_text(encoding="utf-8"))
+    data["questions"].append(
+        {"id": "confirmed", "type": "boolean", "label": "¿Confirmas?"}
+    )
+    cond = data["requirements"][1]["condition"]
+    exists = {"op": "EXISTS", "field": "confirmed"}
+    data["requirements"][1]["condition"] = {"op": "AND", "args": [cond, exists]}
+    pages = extract_pages((FIXTURES / "bases-horizonte.pdf").read_bytes())
+    procedure = compile_procedure(pages, json.dumps(data))
+    restored = Procedure.model_validate_json(
+        procedure.model_dump_json(exclude_unset=True)
+    )
+    for answers, expected in [
+        ({"academic_status": "ENROLLED"}, "UNDETERMINED"),
+        ({"academic_status": "ENROLLED", "confirmed": "true"}, "UNDETERMINED"),
+        ({"academic_status": "GRADUATED"}, "NOT_APPLICABLE"),
+        ({"academic_status": "ENROLLED", "confirmed": False}, "APPLICABLE"),
+    ]:
+        route, _ = build_route(restored, answers, {})
+        assert (
+            next(item for item in route if item["id"] == "REQ-002")["applicability"]
+            == expected
+        )
+
+
+def test_cycle_is_rejected():
+    import json
+
+    data = json.loads((FIXTURES / "procedure.json").read_text(encoding="utf-8"))
+    data["requirements"][0]["dependencies"] = ["REQ-002"]
+    data["requirements"][1]["dependencies"] = ["REQ-001"]
+    with pytest.raises(ValidationError):
+        compile_procedure(["test"], json.dumps(data))
