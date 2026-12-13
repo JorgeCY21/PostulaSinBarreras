@@ -1,0 +1,75 @@
+import json
+import os
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+from app.compiler import compile_procedure, extract_pages
+
+FIXTURES = Path(__file__).resolve().parents[2] / "contracts" / "fixtures"
+DEMO_ID = "beca-horizonte"
+
+
+class LocalStore:
+    mode = "local"
+
+    def __init__(self):
+        self.path = os.getenv("LOCAL_DB", "postula.sqlite3")
+
+    def connect(self):
+        connection = sqlite3.connect(self.path)
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, revision INTEGER, body TEXT)"
+        )
+        return closing(connection)
+
+    def catalog(self, limit, cursor):
+        if cursor:
+            return [], None
+        procedure, status = self.procedure(DEMO_ID, "v1")
+        return [
+            {
+                "procedure_id": DEMO_ID,
+                "version": "v1",
+                "status": status,
+                "title": procedure.title,
+                "institution": procedure.institution,
+                "description": procedure.description,
+            }
+        ], None
+
+    def procedure(self, procedure_id, version):
+        if (procedure_id, version) != (DEMO_ID, "v1"):
+            return None
+        return compile_procedure(
+            extract_pages((FIXTURES / "bases-horizonte.pdf").read_bytes()),
+            (FIXTURES / "procedure.json").read_text(encoding="utf-8"),
+        ), "READY"
+
+    def source(self, procedure_id, version):
+        return f"/api/v1/procedures/{procedure_id}/versions/{version}/source/file"
+
+    def get(self, session_id):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT body FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save(self, session_id, data, revision=None):
+        with self.connect() as db, db:
+            if revision is None:
+                db.execute(
+                    "INSERT INTO sessions VALUES (?, ?, ?)",
+                    (session_id, data["revision"], json.dumps(data)),
+                )
+                return True
+            result = db.execute(
+                "UPDATE sessions SET body = ?, revision = ? WHERE id = ? AND revision = ?",
+                (json.dumps(data), data["revision"], session_id, revision),
+            )
+            return result.rowcount == 1
+
+    def delete(self, session_id):
+        with self.connect() as db, db:
+            db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))

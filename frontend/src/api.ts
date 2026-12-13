@@ -1,0 +1,40 @@
+export const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
+export type Answer = string | number | boolean | null
+export type Evidence = { page: number; excerpt: string }
+export type Question = { id: string; label: string; type: 'enum' | 'boolean' | 'integer' | 'string'; options: { value: string; label: string }[] }
+export type Requirement = { id: string; title: string; type: string; simple_instruction: string; sources: Evidence[]; mandatory: boolean; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string }
+export type Summary = { procedure_id: string; version: string; title: string; institution: string | null; description: string | null; status: string }
+export type Procedure = Omit<Summary, 'procedure_id' | 'version'> & {
+  dates: { label: string; literal: string; sources: Evidence[] }[];
+  questions: Question[];
+  warnings: string[];
+}
+export type Session = {
+  session_id: string; procedure_id: string; version: string; revision: number; current_step: string | null;
+  answers: Record<string, Answer>; route: Requirement[];
+  progress: { completed: number; applicable: number; pending: number; optional: number; undetermined: number; needs_review: number; percent: number | null };
+}
+export const pathFor = (id: string, version: string) => '/procedures/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version)
+export const sessionPath = (id: string) => '/sessions/' + encodeURIComponent(id)
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) { super(message) }
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown, token?: string): Promise<T> {
+  const response = await fetch(base + path, {
+    method, headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  })
+  if (!response.ok) {
+    const result = await response.json().catch(() => null)
+    throw new ApiError(result?.error?.message || 'No pudimos conectar. Intenta nuevamente.', response.status)
+  }
+  return response.status === 204 ? undefined as T : response.json()
+}
+
+export function sourceURL(url: string, page?: number) {
+  const absolute = new URL(url, base)
+  if (page) absolute.hash = 'page=' + page
+  return absolute.href
+}

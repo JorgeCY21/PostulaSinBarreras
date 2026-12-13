@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0",
+  "title": "Beca Horizonte",
+  "institution": "Instituto Horizonte (ficticio)",
+  "description": "Convocatoria de práctica para estudiantes y egresados que buscan apoyo para continuar su formación.",
+  "questions": [
+    {
+      "id": "academic_status",
+      "type": "enum",
+      "label": "¿Cuál es tu situación académica actual?",
+      "options": [
+        {
+          "value": "ENROLLED",
+          "label": "Estoy estudiando"
+        },
+        {
+          "value": "GRADUATED",
+          "label": "Ya egresé"
+        }
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "title": "Formulario de postulación",
+      "type": "DOCUMENT",
+      "mandatory": true,
+      "simple_instruction": "Completa el formulario con los datos que te solicita la institución.",
+      "condition": null,
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "Todas las personas postulantes deben completar el formulario de postulación."
+        }
+      ]
+    },
+    {
+      "id": "REQ-002",
+      "title": "Constancia de matrícula",
+      "type": "DOCUMENT",
+      "mandatory": true,
+      "simple_instruction": "Pide a tu centro de estudios una constancia de matrícula vigente.",
+      "condition": {
+        "op": "EQ",
+        "field": "academic_status",
+        "value": "ENROLLED"
+      },
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "Si estás estudiando, presenta una constancia de matrícula vigente."
+        }
+      ]
+    },
+    {
+      "id": "REQ-003",
+      "title": "Constancia de egreso",
+      "type": "DOCUMENT",
+      "mandatory": true,
+      "simple_instruction": "Pide a tu centro de estudios un documento que confirme que terminaste tus estudios.",
+      "condition": {
+        "op": "EQ",
+        "field": "academic_status",
+        "value": "GRADUATED"
+      },
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "Si ya egresaste, presenta una constancia de egreso."
+        }
+      ]
+    }
+  ],
+  "dates": [
+    {
+      "label": "Cierre de postulaciones",
+      "literal": "31 de enero de 2027",
+      "iso": "2027-01-31",
+      "sources": [
+        {
+          "page": 1,
+          "excerpt": "Las postulaciones cierran el 31 de enero de 2027."
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}
