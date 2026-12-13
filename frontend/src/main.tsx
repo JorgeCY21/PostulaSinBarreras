@@ -6,7 +6,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, Che
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError, pathFor, sessionPath, sourceURL, type Answer, type Evidence, type Procedure, type Requirement, type Session, type Summary } from './api'
+import { api, ApiError, pathFor, sessionPath, sourceURL, uploadAccess, type Answer, type Evidence, type Procedure, type Requirement, type Session, type Summary } from './api'
+import { UploadPdf } from './UploadPdf'
 import studentPhoto from './assets/postulante.webp'
 import './style.css'
 
@@ -76,6 +77,7 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/convocatorias" element={<Catalog />} />
+        <Route path="/subir-pdf" element={<UploadPdf />} />
         <Route path="/convocatorias/:id/:version" element={<Details />} />
         <Route path="/postulacion/:id/:screen" element={<Guided />} />
         <Route path="/postulacion/:id/paso/:rid" element={<Guided />} />
@@ -102,6 +104,7 @@ function Home() {
         <p className="hero-lead">Entiende las bases, identifica tus requisitos y prepara tu postulación a tu ritmo.</p>
         <div className="actions hero-actions">
           <Link className="action primary" to="/convocatorias">Explorar convocatorias <ArrowUpRight aria-hidden /></Link>
+          <Link className="action hero-secondary" to="/subir-pdf">Subir un PDF <FileText aria-hidden /></Link>
           {stored && <Link className="action hero-secondary" to={'/postulacion/' + stored.id + '/ruta'}>Retomar mi postulación <ArrowRight aria-hidden /></Link>}
         </div>
       </div>
@@ -125,7 +128,7 @@ function Catalog() {
   const [cursor, setCursor] = useState<string>()
   const query = useQuery({ queryKey: ['catalog', cursor], queryFn: () => api<{ items: Summary[]; next_cursor: string | null }>('/procedures' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')) })
   return <>
-    <div className="page-heading"><h1>Convocatorias</h1><p className="lead">Elige una oportunidad educativa y revisa sus bases para empezar.</p></div>
+    <div className="page-heading"><h1>Convocatorias</h1><p className="lead">Elige una oportunidad educativa o analiza las bases que ya tienes.</p><Link className="action" to="/subir-pdf">Subir un PDF <FileText aria-hidden /></Link></div>
     {query.isPending ? <Loading>Cargando convocatorias…</Loading> : query.isError ? <ErrorBox error={query.error} retry={() => void query.refetch()} /> :
       <><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{query.data.items.map(item => <article key={item.procedure_id + item.version} className="card opportunity-card flex flex-col items-start gap-4 p-5 sm:p-7">
         <span className="grid size-11 place-items-center rounded-xl bg-tint text-accent"><GraduationCap aria-hidden className="size-5" /></span>
@@ -146,7 +149,7 @@ function Source({ path, references = [] }: { path: string; references?: Evidence
   const [error, setError] = useState<unknown>()
   async function load() {
     setOpening(true); setError(undefined)
-    try { setUrl((await api<{ url: string }>(path + '/source')).url) }
+    try { setUrl((await api<{ url: string }>(path + '/source', 'GET', undefined, uploadAccess(path))).url) }
     catch (err) { setError(err) }
     finally { setOpening(false) }
   }
@@ -161,14 +164,14 @@ function Details() {
   const { id = '', version = '' } = useParams()
   const path = pathFor(id, version)
   const navigate = useNavigate()
-  const query = useQuery({ queryKey: [path], queryFn: () => api<Procedure>(path) })
+  const query = useQuery({ queryKey: [path], queryFn: () => api<Procedure>(path, 'GET', undefined, uploadAccess(path)) })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
   async function start() {
     setBusy(true); setError(undefined)
     try {
       const previous = access()
-      const session = await api<Session & { token: string }>('/sessions', 'POST', { procedure_id: id, version })
+      const session = await api<Session & { token: string }>('/sessions', 'POST', { procedure_id: id, version }, uploadAccess(path))
       if (previous?.id && previous.token) {
         try { await api(sessionPath(previous.id), 'DELETE', undefined, previous.token) }
         catch (err) {
@@ -275,7 +278,7 @@ function Guided() {
   const query = useQuery({ queryKey: key, queryFn: () => api<Session>(sessionPath(id), 'GET', undefined, token), enabled: Boolean(token) })
   const session = query.data
   const procPath = session ? pathFor(session.procedure_id, session.version) : ''
-  const procedure = useQuery({ queryKey: [procPath], queryFn: () => api<Procedure>(procPath), enabled: Boolean(procPath) })
+  const procedure = useQuery({ queryKey: [procPath], queryFn: () => api<Procedure>(procPath, 'GET', undefined, uploadAccess(procPath)), enabled: Boolean(procPath) })
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const root = '/postulacion/' + id

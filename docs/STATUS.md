@@ -7,6 +7,7 @@
 - El primer trabajo con el PDF ficticio falló porque Bedrock devolvió definiciones del esquema junto con los datos y no representó correctamente las condiciones. Se cambió el prompt y se incrementó su versión para separar la caché. Una prueba directa posterior con Nova Lite produjo los tres requisitos obligatorios, dos condiciones excluyentes y citas de texto coincidentes.
 - El worker actualizado procesó y publicó Beca Horizonte como convocatoria ficticia revisada. La recarga del mismo archivo devolvió `READY`, `cache_hit=true` y el mismo procedimiento `v1`.
 - Demo pública: https://main.d1zxgkoobc3fyw.amplifyapp.com/
+- La carga sin cuenta está publicada en `/subir-pdf`. Una prueba HTTP en AWS subió el PDF ficticio, verificó las citas procesadas por Bedrock, confirmó que la fuente y el procedimiento requerían el token de la carga y completó el inicio de una ruta privada. El límite es de 2 MiB por archivo y 20 cargas por día UTC.
 - La prueba HTTP pública abrió el PDF firmado, confirmó las rutas distintas R1/R2 y R1/R3 según el perfil, descargó el MP3 de Polly y recuperó un avance de 50 % después de marcar un requisito.
 - El estado de la plataforma al momento del despliegue reemplaza las observaciones de entorno inicial que aparecen abajo.
 

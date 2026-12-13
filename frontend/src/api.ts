@@ -16,15 +16,17 @@ export type Session = {
 }
 export const pathFor = (id: string, version: string) => '/procedures/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version)
 export const sessionPath = (id: string) => '/sessions/' + encodeURIComponent(id)
+export const uploadAccess = (path: string) => localStorage.getItem('postula.upload:' + path) ?? undefined
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message) }
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown, token?: string): Promise<T> {
+  const pdf = body instanceof File
   const response = await fetch(base + path, {
-    method, headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) },
-    ...(body !== undefined && { body: JSON.stringify(body) }),
+    method, headers: { ...(body !== undefined && { 'Content-Type': pdf ? 'application/pdf' : 'application/json' }), ...(token && { Authorization: 'Bearer ' + token }) },
+    ...(body !== undefined && { body: pdf ? body : JSON.stringify(body) }),
   })
   if (!response.ok) {
     const result = await response.json().catch(() => null)

@@ -80,6 +80,10 @@ def main():
     if args.action == "status":
         print(json.dumps(job, default=str, ensure_ascii=False, indent=2))
         return
+    if "upload_token_hash" in job:
+        parser.error(
+            "La convocatoria de un visitante solo está disponible para quien la cargó."
+        )
     if job["status"] != "READY":
         parser.error("El procedimiento todavía no está disponible.")
     key = {"procedure_id": job["procedure_id"], "version": job["version"]}

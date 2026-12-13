@@ -19,6 +19,9 @@ class AwsStore:
         dynamodb = boto3.resource("dynamodb")
         self.procedures = dynamodb.Table(os.environ["PROCEDURES_TABLE"])
         self.sessions = dynamodb.Table(os.environ["SESSIONS_TABLE"])
+        self.jobs = dynamodb.Table(os.environ["JOBS_TABLE"])
+        self.job_queue = os.environ["JOB_QUEUE_URL"]
+        self.sqs = boto3.client("sqs")
         self.voice = os.environ["POLLY_VOICE_ID"]
         self.voice_engine = os.getenv("POLLY_ENGINE", "neural")
         self.s3 = boto3.client("s3")
@@ -55,15 +58,17 @@ class AwsStore:
             f"{last['procedure_id']}:{last['version']}" if last else None
         )
 
-    def metadata(self, procedure_id, version):
+    def metadata(self, procedure_id, version, private=False):
         item = self.procedures.get_item(
             Key={"procedure_id": procedure_id, "version": version},
             ConsistentRead=True,
         ).get("Item")
-        return item if item and item.get("publication") == "PUBLIC" else None
+        return (
+            item if item and (private or item.get("publication") == "PUBLIC") else None
+        )
 
-    def procedure(self, procedure_id, version):
-        item = self.metadata(procedure_id, version)
+    def procedure(self, procedure_id, version, private=False):
+        item = self.metadata(procedure_id, version, private)
         if not item:
             return None
         payload = self.s3.get_object(Bucket=self.bucket, Key=item["json_key"])
@@ -79,6 +84,54 @@ class AwsStore:
 
     def source(self, procedure_id, version):
         return self.signed(self.metadata(procedure_id, version)["source_key"])
+
+    def upload_job(self, job_id):
+        return self.jobs.get_item(Key={"job_id": job_id}, ConsistentRead=True).get(
+            "Item"
+        )
+
+    def submit_pdf(self, job_id, token_hash, pdf):
+        from app.main import fail
+
+        now = int(time.time())
+        day = now // 86400
+        try:
+            self.jobs.update_item(
+                Key={"job_id": f"quota-public-pdf-{day}"},
+                UpdateExpression="SET expires_at = :expires ADD upload_count :one",
+                ConditionExpression="attribute_not_exists(upload_count) OR upload_count < :limit",
+                ExpressionAttributeValues={
+                    ":expires": (day + 2) * 86400,
+                    ":one": 1,
+                    ":limit": int(os.getenv("PUBLIC_UPLOAD_DAILY_LIMIT", "20")),
+                },
+            )
+        except ClientError as error:
+            if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                fail(
+                    429,
+                    "UPLOAD_LIMIT",
+                    "Se alcanzó el límite diario de PDF. Intenta mañana.",
+                )
+            raise
+        key = f"private-sources/{job_id}.pdf"
+        self.s3.put_object(
+            Bucket=self.bucket, Key=key, Body=pdf, ContentType="application/pdf"
+        )
+        self.jobs.put_item(
+            Item={
+                "job_id": job_id,
+                "upload_token_hash": token_hash,
+                "source_key": key,
+                "status": "PENDING",
+                "created_at": now,
+                "expires_at": now + 7 * 86400,
+            },
+            ConditionExpression="attribute_not_exists(job_id)",
+        )
+        self.sqs.send_message(
+            QueueUrl=self.job_queue, MessageBody=json.dumps({"job_id": job_id})
+        )
 
     def get(self, session_id):
         item = self.sessions.get_item(

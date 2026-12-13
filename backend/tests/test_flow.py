@@ -35,6 +35,91 @@ def private_status(session, requirement):
     )
 
 
+def test_visitor_upload_is_private(client, monkeypatch):
+    import time
+
+    from app import main
+
+    jobs = {}
+    original_procedure = store.procedure
+
+    def submit(job_id, token_hash, pdf):
+        assert pdf.startswith(b"%PDF-")
+        jobs[job_id] = {
+            "job_id": job_id,
+            "upload_token_hash": token_hash,
+            "status": "READY",
+            "expires_at": int(time.time()) + 60,
+            "procedure_id": "proc-private",
+            "version": "v1",
+            "source_key": "private-sources/sample.pdf",
+        }
+
+    def procedure(procedure_id, version, private=False):
+        if procedure_id == "proc-private" and private:
+            return original_procedure("beca-horizonte", version)
+        return original_procedure(procedure_id, version)
+
+    monkeypatch.setattr(main, "cloud", True)
+    monkeypatch.setattr(store, "submit_pdf", submit, raising=False)
+    monkeypatch.setattr(store, "upload_job", jobs.get, raising=False)
+    monkeypatch.setattr(store, "procedure", procedure)
+    monkeypatch.setattr(
+        store, "signed", lambda key: f"https://example.test/{key}", raising=False
+    )
+
+    upload = PREFIX + "/public-uploads"
+    pdf_headers = {"Content-Type": "application/pdf"}
+    assert (
+        client.post(upload, content=b"not a pdf", headers=pdf_headers).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            upload, content=b"%PDF-" + b"0" * (2 * 1024 * 1024), headers=pdf_headers
+        ).status_code
+        == 413
+    )
+    response = client.post(
+        upload,
+        content=(FIXTURES / "bases-horizonte.pdf").read_bytes(),
+        headers=pdf_headers,
+    )
+    assert response.status_code == 202
+    token = response.json()["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert (
+        client.get(upload + "/current", headers=headers).json()["procedure_id"]
+        == "proc-private"
+    )
+    assert client.get(upload + "/current").status_code == 404
+    wrong = token.split(".")[0] + "." + ("0" * 43)
+    assert (
+        client.get(
+            upload + "/current", headers={"Authorization": f"Bearer {wrong}"}
+        ).status_code
+        == 404
+    )
+    path = PREFIX + "/procedures/proc-private/versions/v1"
+    assert client.get(path).status_code == 404
+    assert client.get(path + "/source").status_code == 404
+    assert (
+        client.get(path + "/source", headers=headers)
+        .json()["url"]
+        .endswith("/private-sources/sample.pdf")
+    )
+    data = {"procedure_id": "proc-private", "version": "v1"}
+    assert client.post(PREFIX + "/sessions", json=data).status_code == 404
+    session = client.post(PREFIX + "/sessions", json=data, headers=headers).json()
+    session_headers = {"Authorization": "Bearer " + session["token"]}
+    assert (
+        client.get(
+            PREFIX + "/sessions/" + session["session_id"], headers=session_headers
+        ).status_code
+        == 200
+    )
+
+
 def test_same_procedure_two_profiles(client):
     assert (
         client.get(PREFIX + "/procedures").json()["items"][0]["procedure_id"]

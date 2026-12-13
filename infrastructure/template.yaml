@@ -52,6 +52,8 @@ Resources:
       Environment:
         Variables:
           SESSIONS_TABLE: !Ref Sessions
+          JOBS_TABLE: !Ref Jobs
+          JOB_QUEUE_URL: !Ref Queue
           POLLY_VOICE_ID: !Ref PollyVoiceId
           POLLY_ENGINE: !Ref PollyEngine
           ALLOWED_ORIGINS: !Ref AllowedOrigin
@@ -67,17 +69,27 @@ Resources:
               Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem]
               Resource: !GetAtt Sessions.Arn
             - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: !GetAtt Jobs.Arn
+            - Effect: Allow
+              Action: sqs:SendMessage
+              Resource: !GetAtt Queue.Arn
+            - Effect: Allow
               Action: s3:GetObject
               Resource:
                 - !Sub '${Documents.Arn}/sources/*'
                 - !Sub '${Documents.Arn}/procedures/*'
                 - !Sub '${Documents.Arn}/audio/*'
+                - !Sub '${Documents.Arn}/private-sources/*'
+                - !Sub '${Documents.Arn}/private-procedures/*'
             - Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt Documents.Arn
             - Effect: Allow
               Action: s3:PutObject
-              Resource: !Sub '${Documents.Arn}/audio/*'
+              Resource:
+                - !Sub '${Documents.Arn}/audio/*'
+                - !Sub '${Documents.Arn}/private-sources/*'
             - Effect: Allow
               Action: polly:SynthesizeSpeech
               Resource: '*'
@@ -115,10 +127,14 @@ Resources:
               Resource: !GetAtt Procedures.Arn
             - Effect: Allow
               Action: s3:GetObject
-              Resource: !Sub '${Documents.Arn}/sources/*'
+              Resource:
+                - !Sub '${Documents.Arn}/sources/*'
+                - !Sub '${Documents.Arn}/private-sources/*'
             - Effect: Allow
               Action: s3:PutObject
-              Resource: !Sub '${Documents.Arn}/procedures/*'
+              Resource:
+                - !Sub '${Documents.Arn}/procedures/*'
+                - !Sub '${Documents.Arn}/private-procedures/*'
             - Effect: Allow
               Action: bedrock:InvokeModel
               Resource: !Ref BedrockModelArn
@@ -164,6 +180,8 @@ Resources:
       LifecycleConfiguration:
         Rules:
           - {Id: ExpireAudio, Prefix: audio/, ExpirationInDays: 30, Status: Enabled}
+          - {Id: ExpireVisitorPdfs, Prefix: private-sources/, ExpirationInDays: 7, Status: Enabled}
+          - {Id: ExpireVisitorProcedures, Prefix: private-procedures/, ExpirationInDays: 7, Status: Enabled}
   DocumentsPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
@@ -180,6 +198,7 @@ Resources:
   Procedures:
     Type: AWS::DynamoDB::Table
     Properties:
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - {AttributeName: procedure_id, AttributeType: S}
@@ -215,6 +234,7 @@ Resources:
   Cache:
     Type: AWS::DynamoDB::Table
     Properties:
+      TimeToLiveSpecification: {AttributeName: expires_at, Enabled: true}
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - {AttributeName: cache_key, AttributeType: S}

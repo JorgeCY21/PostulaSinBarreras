@@ -5,7 +5,8 @@ import time
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -111,11 +112,48 @@ class Audio(Closed):
     requirement_id: Key
 
 
-def lookup(procedure_id, version):
-    result = store.procedure(procedure_id, version)
+def private_job(job_id):
+    job = store.upload_job(job_id) if cloud and job_id else None
+    if not job or "upload_token_hash" not in job or job["expires_at"] <= time.time():
+        fail(404, "UPLOAD_NOT_FOUND", "Esta carga no está disponible.")
+    return job
+
+
+def authorized_upload(authorization):
+    value = (
+        authorization.removeprefix("Bearer ")
+        if authorization and authorization.startswith("Bearer ")
+        else ""
+    )
+    job_id, _, token = value.partition(".")
+    if len(job_id) != 36 or len(token) != 43:
+        fail(404, "UPLOAD_NOT_FOUND", "Esta carga no está disponible.")
+    job = private_job(job_id)
+    if not hmac.compare_digest(job["upload_token_hash"], digest(token.encode())):
+        fail(404, "UPLOAD_NOT_FOUND", "Esta carga no está disponible.")
+    return job
+
+
+def lookup(procedure_id, version, job=None):
+    private = bool(
+        job
+        and job["status"] == "READY"
+        and job["procedure_id"] == procedure_id
+        and job["version"] == version
+    )
+    result = (
+        store.procedure(procedure_id, version, private=True)
+        if private
+        else store.procedure(procedure_id, version)
+    )
     if result is None:
         fail(404, "PROCEDURE_NOT_FOUND", "Convocatoria no disponible.")
     return result
+
+
+def session_procedure(data):
+    job = private_job(data["upload_job_id"]) if data.get("upload_job_id") else None
+    return lookup(data["procedure_id"], data["version"], job)[0]
 
 
 def get_session(session_id, auth):
@@ -165,7 +203,7 @@ def editable(session_id, authorization, revision):
             "REVISION_CONFLICT",
             "El progreso cambió en otra pestaña. Actualiza e inténtalo otra vez.",
         )
-    procedure, _ = lookup(data["procedure_id"], data["version"])
+    procedure = session_procedure(data)
     return data, procedure
 
 
@@ -180,15 +218,58 @@ def catalog(limit: int = Query(20, ge=1, le=50), cursor: str | None = None):
     return {"items": items, "next_cursor": next_cursor}
 
 
+@app.post(api + "/public-uploads", status_code=202)
+async def public_upload(request: Request):
+    if not cloud:
+        fail(
+            503,
+            "UPLOAD_UNAVAILABLE",
+            "La carga de PDF está disponible en la demo en AWS.",
+        )
+    if request.headers.get("content-type") != "application/pdf":
+        fail(415, "INVALID_PDF", "Selecciona un archivo PDF.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 2 * 1024 * 1024:
+            fail(413, "PDF_TOO_LARGE", "El PDF debe pesar como máximo 2 MB.")
+        body.extend(chunk)
+    if not body.startswith(b"%PDF-"):
+        fail(400, "INVALID_PDF", "El archivo no tiene un encabezado PDF válido.")
+    job_id = str(uuid4())
+    token = secrets.token_urlsafe(32)
+    await run_in_threadpool(
+        store.submit_pdf, job_id, digest(token.encode()), bytes(body)
+    )
+    return {"token": f"{job_id}.{token}", "status": "PENDING"}
+
+
+@app.get(api + "/public-uploads/current")
+def upload_status(authorization: Auth = None):
+    job = authorized_upload(authorization)
+    return {
+        key: job[key]
+        for key in ("status", "safe_error", "procedure_id", "version")
+        if key in job
+    }
+
+
 @app.get(api + "/procedures/{procedure_id}/versions/{version}")
-def details(procedure_id: str, version: str):
-    procedure, status = lookup(procedure_id, version)
+def details(procedure_id: str, version: str, authorization: Auth = None):
+    job = authorized_upload(authorization) if authorization else None
+    procedure, status = lookup(procedure_id, version, job)
     return {**procedure.model_dump(exclude_unset=False), "status": status}
 
 
 @app.get(api + "/procedures/{procedure_id}/versions/{version}/source")
-def source(procedure_id: str, version: str):
-    lookup(procedure_id, version)
+def source(procedure_id: str, version: str, authorization: Auth = None):
+    job = authorized_upload(authorization) if authorization else None
+    lookup(procedure_id, version, job)
+    if (
+        job
+        and job["status"] == "READY"
+        and (job["procedure_id"], job["version"]) == (procedure_id, version)
+    ):
+        return {"url": store.signed(job["source_key"])}
     return {"url": store.source(procedure_id, version)}
 
 
@@ -203,8 +284,9 @@ if not cloud:
 
 
 @app.post(api + "/sessions", status_code=201)
-def start(body: Start):
-    procedure, _ = lookup(body.procedure_id, body.version)
+def start(body: Start, authorization: Auth = None):
+    job = authorized_upload(authorization) if authorization else None
+    procedure, _ = lookup(body.procedure_id, body.version, job)
     token = secrets.token_urlsafe(32)
     session_id = str(uuid4())
     data = {
@@ -216,6 +298,13 @@ def start(body: Start):
         "current_step": None,
         "expires_at": int(time.time()) + int(os.getenv("SESSION_TTL_SECONDS", 2592000)),
     }
+    if (
+        job
+        and job["status"] == "READY"
+        and (job["procedure_id"], job["version"]) == (body.procedure_id, body.version)
+    ):
+        data["upload_job_id"] = job["job_id"]
+        data["expires_at"] = min(data["expires_at"], int(job["expires_at"]))
     store.save(session_id, data)
     return {**view(session_id, data, procedure), "token": token}
 
@@ -223,7 +312,7 @@ def start(body: Start):
 @app.get(api + "/sessions/{session_id}")
 def session(session_id: str, authorization: Auth = None):
     data = get_session(session_id, authorization)
-    procedure, _ = lookup(data["procedure_id"], data["version"])
+    procedure = session_procedure(data)
     return view(session_id, data, procedure)
 
 
@@ -275,7 +364,7 @@ def position(session_id: str, body: Position, authorization: Auth = None):
 @app.post(api + "/sessions/{session_id}/audio")
 def audio(session_id: str, body: Audio, authorization: Auth = None):
     data = get_session(session_id, authorization)
-    procedure, _ = lookup(data["procedure_id"], data["version"])
+    procedure = session_procedure(data)
     item = next(
         (item for item in procedure.requirements if item.id == body.requirement_id),
         None,
