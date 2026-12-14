@@ -23,6 +23,7 @@
 }
 
 @layer base {
+  :root { --hero-enter-duration: 460ms; --hero-enter-step: 120ms; }
   html { @apply bg-canvas font-sans text-ink antialiased; }
   html.large { font-size: 125%; }
   html.contrast {
@@ -93,8 +94,6 @@
   .site-header { @apply border-b border-line bg-paper; }
   .mode-line { @apply mb-4; }
   .home-main {
-    --hero-enter-duration: 460ms;
-    --hero-enter-step: 120ms;
     --hero-float-duration: 5.6s;
     --hero-float-distance: 5px;
     --hero-overlap: 1.5rem;
@@ -117,7 +116,7 @@
     font-size: clamp(2.35rem, 5.4vw, 5rem);
     @apply max-w-[15ch] leading-[1.02] tracking-[-.065em] text-ink;
   }
-  .hero-copy h1 em {
+  .opportunity-accent {
     @apply block w-fit max-w-full font-normal tracking-[-.035em] text-accent;
     font-family: "DM Serif Display", Georgia, serif;
     background: linear-gradient(-3deg, transparent 10%, var(--color-lime) 10% 82%, transparent 82%) 0 93% / 100% .19em no-repeat;
@@ -190,6 +189,49 @@
   .closing-cta h2 { @apply max-w-[32ch] text-xl leading-snug text-ink sm:text-2xl; }
   .closing-cta h2 em { @apply text-accent-strong; }
   .closing-upload { @apply border-accent bg-lime text-ink hover:border-accent hover:bg-lime-hover; }
+  .catalog-main { @apply pt-6 pb-9 sm:pt-9 sm:pb-14 lg:pt-2; }
+  .catalog-main .mode-line { @apply lg:mb-1; }
+  .catalog-page { @apply grid gap-7 sm:gap-9; }
+  .catalog-heading { @apply relative isolate grid justify-items-start gap-4 overflow-hidden rounded-xl border border-line bg-paper px-4 py-6 sm:px-9 sm:py-9; }
+  .catalog-heading::before {
+    content: "";
+    @apply pointer-events-none absolute -end-16 -bottom-28 -z-10 h-[125%] w-[50%] min-w-56 rounded-t-full border border-accent/15 bg-tint/55 sm:-end-5;
+  }
+  .catalog-heading h1 { font-size: clamp(2.35rem, 6vw, 4.75rem); }
+  .catalog-heading .opportunity-accent { @apply inline-block; }
+  .catalog-listing { @apply grid min-w-0 gap-3.5; }
+  .catalog-list-heading { @apply flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1; }
+  .catalog-list-heading h2:focus-visible, .upload-entry:focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+  .catalog-grid { @apply grid gap-4 md:grid-cols-2 xl:grid-cols-3; }
+  .catalog-grid-single { @apply grid-cols-1 md:grid-cols-1 xl:grid-cols-1; }
+  .opportunity-card { @apply grid h-full content-start gap-4 p-4 sm:p-6; }
+  .catalog-grid-single .opportunity-card { @apply lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,1.15fr)] lg:items-start lg:gap-7; }
+  .opportunity-identity { @apply flex min-w-0 items-start gap-3; }
+  .catalog-icon { @apply grid size-11 shrink-0 place-items-center rounded-t-2xl rounded-b-lg border border-accent/25 bg-tint text-accent; }
+  .catalog-icon svg { @apply size-5; }
+  .opportunity-description { @apply max-w-[52ch] text-sm text-muted wrap-anywhere sm:text-base; }
+  .opportunity-actions { @apply flex min-w-0 flex-col items-start gap-3; }
+  .catalog-meta { @apply flex flex-wrap gap-1.5; }
+  .catalog-meta li { @apply bg-tint text-accent-strong wrap-anywhere; }
+  .catalog-filters { @apply grid gap-3 rounded-xl border border-line bg-paper p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,.65fr)]; }
+  .catalog-filters input, .catalog-filters select { @apply min-h-11 w-full min-w-0 rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink; }
+  .catalog-search { @apply relative; }
+  .catalog-search svg { @apply pointer-events-none absolute inset-s-3 top-1/2 size-4 -translate-y-1/2 text-accent; }
+  .catalog-search input { @apply ps-9; }
+  .catalog-skeleton { @apply grid min-h-44 gap-5 p-5 sm:grid-cols-3 sm:items-center sm:p-7; }
+  .catalog-skeleton .loading-lines { @apply w-full max-w-56; }
+  .catalog-message { @apply grid min-h-32 content-center justify-items-start gap-3 p-5 sm:p-7; }
+  .upload-entry { @apply grid min-w-0 items-start gap-5 rounded-xl border border-dashed border-accent/55 bg-paper p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8; }
+  .upload-intro { @apply grid min-w-0 justify-items-start gap-3; }
+  .upload-workflow { @apply grid min-w-0 gap-3; }
+  .upload-status:empty { @apply hidden; }
+  .pdf-dropzone { @apply relative grid min-w-0 justify-items-start gap-2.5 rounded-lg border border-dashed border-accent/55 bg-canvas p-4; }
+  .pdf-dropzone[data-dragging="true"] { @apply border-accent bg-tint outline-2 outline-accent; }
+  .pdf-file-button { @apply cursor-pointer; }
+  .pdf-file-input:focus-visible + .pdf-file-button { @apply outline-2 outline-offset-4 outline-accent; }
+  .pdf-file-input:disabled + .pdf-file-button { @apply cursor-not-allowed opacity-60; }
+  html.contrast .catalog-heading::before { @apply hidden; }
+  html.contrast .upload-entry, html.contrast .pdf-dropzone { @apply border-ink; }
   .site-footer { @apply border-t border-line bg-paper text-sm text-muted; }
   .footer-grid { @apply grid gap-5 py-7 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:py-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)_minmax(0,1.4fr)] lg:gap-8; }
   .footer-links { @apply flex flex-wrap gap-x-5 lg:flex-col lg:items-start lg:gap-0; }
@@ -232,6 +274,11 @@
   .hero-access { animation-delay: calc(4 * var(--hero-enter-step)); }
   .hero-visual img { animation: portrait-arrive 680ms cubic-bezier(.2,.7,.25,1) both; }
   .hero-stage:focus-within .hero-copy > * { animation: none; }
+  .catalog-heading > * { animation: arrive var(--hero-enter-duration) cubic-bezier(.2,.7,.25,1) both; }
+  .catalog-heading > h1 { animation-delay: var(--hero-enter-step); }
+  .catalog-heading > .lead { animation-delay: calc(2 * var(--hero-enter-step)); }
+  .catalog-heading > .actions { animation-delay: calc(3 * var(--hero-enter-step)); }
+  .catalog-heading:focus-within > * { animation: none; }
   .hero-result { animation: preview-float var(--hero-float-duration) ease-in-out infinite; }
   .hero-result[data-paused="true"] { animation-play-state: paused; }
   .hero-motion-control { @apply inline-flex items-center; }
@@ -243,7 +290,7 @@
     animation: route-draw var(--route-line-duration) ease-out both;
   }
   .tools button::after { transition: transform 180ms ease-out, opacity 180ms ease-out; }
-  .page-heading, .editorial-panel, .panel, .opportunity-card {
+  .page-heading, .editorial-panel, .panel {
     animation: arrive 420ms cubic-bezier(.2,.7,.25,1) both;
   }
   .action { transition: background-color 160ms, border-color 160ms, color 160ms, transform 160ms; }
@@ -256,8 +303,9 @@
   .loading-lines i:nth-child(3) { animation-delay: 180ms; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .opportunity-card { transition: box-shadow 180ms ease-out, border-color 180ms ease-out; }
-  .opportunity-card:hover { box-shadow: var(--shadow-panel); border-color: var(--color-accent); }
+  .opportunity-card { transition: transform 160ms ease-out; }
+  .opportunity-card:hover { transform: translateY(-2px); }
+  .catalog-arrow:hover svg { transform: translateX(3px); }
   .hero-actions .primary:hover svg { transform: translate(2px,-2px); }
   .home-example[data-motion-paused="false"] .route-card { transition: translate 160ms ease-out; }
   .home-example[data-motion-paused="false"] .route-card:hover { translate: 0 -2px; box-shadow: var(--shadow-panel); }

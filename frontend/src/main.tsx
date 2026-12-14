@@ -6,7 +6,8 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays,
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError, pathFor, sessionPath, sourceURL, uploadAccess, type Answer, type Evidence, type Procedure, type Requirement, type Session, type Summary } from './api'
+import { api, ApiError, pathFor, sessionPath, sourceURL, uploadAccess, type Answer, type Evidence, type Procedure, type Requirement, type Session } from './api'
+import { Catalog } from './Catalog'
 import { UploadPdf } from './UploadPdf'
 import studentPhoto from './assets/postulante.webp'
 import './style.css'
@@ -119,12 +120,12 @@ function Shell() {
       </nav>
       <AccessibilityTools {...preferences} label="Preferencias de accesibilidad" />
     </div></header>
-    <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
+    <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : location.pathname === '/convocatorias' ? 'site-frame catalog-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
       {!isHome && localNotice}
       <Routes>
         <Route path="/" element={<Home localNotice={localNotice} />} />
-        <Route path="/convocatorias" element={<Catalog />} />
-        <Route path="/subir-pdf" element={<UploadPdf />} />
+        <Route path="/convocatorias" element={<Catalog sessionAccess={access()} localMode={health.data?.mode === 'local'} />} />
+        <Route path="/subir-pdf" element={<UploadPdf localMode={health.data?.mode === 'local'} />} />
         <Route path="/convocatorias/:id/:version" element={<Details />} />
         <Route path="/postulacion/:id/:screen" element={<Guided />} />
         <Route path="/postulacion/:id/paso/:rid" element={<Guided />} />
@@ -163,7 +164,7 @@ function Home({ localNotice }: { localNotice: ReactNode }) {
       <div className="site-frame hero-stage">
         <div className="hero-copy">
           <p className="eyebrow hero-kicker">Convocatorias educativas</p>
-          <h1 id="inicio-titulo">Postula a tu próxima <em>oportunidad.</em></h1>
+          <h1 id="inicio-titulo">Postula a tu próxima <em className="opportunity-accent">oportunidad.</em></h1>
           <p className="hero-lead">¿Viste una beca que te ilusiona? Te ayudamos a entender las bases y a preparar lo que necesitas, paso a paso.</p>
           <div className="hero-actions">
             <div className="actions">
@@ -279,25 +280,6 @@ function ExampleRoute({ paused }: { paused: boolean }) {
       </ol>
     </div>
   </section>
-}
-function Catalog() {
-  const [cursor, setCursor] = useState<string>()
-  const query = useQuery({ queryKey: ['catalog', cursor], queryFn: () => api<{ items: Summary[]; next_cursor: string | null }>('/procedures' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : '')) })
-  return <>
-    <div className="page-heading"><h1>Convocatorias</h1><p className="lead">Elige una oportunidad educativa o analiza las bases que ya tienes.</p><Link className="action" to="/subir-pdf">Subir un PDF <FileText aria-hidden /></Link></div>
-    {query.isPending ? <Loading>Cargando convocatorias…</Loading> : query.isError ? <ErrorBox error={query.error} retry={() => void query.refetch()} /> :
-      <><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{query.data.items.map(item => <article key={item.procedure_id + item.version} className="card opportunity-card flex flex-col items-start gap-4 p-5 sm:p-7">
-        <span className="grid size-11 place-items-center rounded-xl bg-tint text-accent"><GraduationCap aria-hidden className="size-5" /></span>
-        <div className="min-w-0 space-y-1"><p className="text-xs font-semibold text-muted">{item.institution || 'Institución por confirmar'}</p><h2 className="text-2xl sm:text-2xl">{item.title}</h2></div>
-        {item.description && <p className="flex-1 text-sm text-muted">{item.description}</p>}
-        <Link className="action mt-auto" to={'/convocatorias/' + item.procedure_id + '/' + item.version}>Ver convocatoria <ArrowRight aria-hidden /></Link>
-      </article>)}</div>
-        {!query.data.items.length && <div className="card grid min-h-52 place-content-center justify-items-center gap-3 p-6 text-center"><BookOpen aria-hidden className="size-6 text-accent" /><h2>No hay convocatorias publicadas.</h2></div>}
-        {(cursor || query.data.next_cursor) && <div className="actions mt-5">
-          {cursor && <button className="action" onClick={() => setCursor(undefined)}><ArrowLeft aria-hidden /> Primera página</button>}
-          {query.data.next_cursor && <button className="action" onClick={() => setCursor(query.data.next_cursor!)}>Siguiente página <ArrowRight aria-hidden /></button>}
-        </div>}</>}
-  </>
 }
 function Source({ path, references = [] }: { path: string; references?: Evidence[] }) {
   const [opening, setOpening] = useState(false)

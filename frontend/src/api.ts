@@ -5,7 +5,8 @@ export type Question = { id: string; label: string; type: 'enum' | 'boolean' | '
 export type Requirement = { id: string; title: string; type: string; simple_instruction: string; steps?: string[]; sources: Evidence[]; mandatory: boolean; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string }
 export type Summary = { procedure_id: string; version: string; title: string; institution: string | null; description: string | null; status: string }
 export type Procedure = Omit<Summary, 'procedure_id' | 'version'> & {
-  dates: { label: string; literal: string; sources: Evidence[] }[];
+  dates: { label: string; literal: string; iso?: string | null; sources: Evidence[] }[];
+  requirements: Pick<Requirement, 'id' | 'type' | 'mandatory'>[];
   questions: Question[];
   warnings: string[];
 }
