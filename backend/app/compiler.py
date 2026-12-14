@@ -6,6 +6,7 @@ import unicodedata
 from urllib.parse import urlsplit
 
 from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from app.domain import INSTITUTION_QUESTION, DocumentLink, Procedure, Question
 from app.process_stages import enrich_process
@@ -53,10 +54,12 @@ def extract_pages(data, recover_pages=None):
     return pages
 
 
-LINK_TEXT = re.compile(r"(?<![\w@:/])(?:https?://|www\.)[^\s<>\x22\x27]+", re.I)
+LINK_TEXT = re.compile(
+    r"(?<![\w@:/])(?:https?://|www\.)[^\s<>\x22\x27]+", re.IGNORECASE
+)
 WEB_HOST = re.compile(
     r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]+)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -89,11 +92,14 @@ def public_web_link(value):
 def extract_document_links(data, texts=None):
     links = {}
     for number, page in enumerate(pdf_reader(data).pages, 1):
-        annotations = page["/Annots"] if "/Annots" in page else []
+        annotations = page.get("/Annots")
+        if annotations is not None:
+            annotations = annotations.get_object()
         for annotation in annotations if isinstance(annotations, list) else []:
             try:
                 obj = annotation.get_object()
-                action = obj["/A"] if "/A" in obj else {}
+                action_ref = obj.get("/A")
+                action = action_ref.get_object() if action_ref is not None else {}
                 if obj.get("/Subtype") == "/Link" and action.get("/S") == "/URI":
                     url = public_web_link(action.get("/URI"))
                     if url:
@@ -102,7 +108,14 @@ def extract_document_links(data, texts=None):
                 continue
         try:
             text = texts[number - 1] if texts is not None else page.extract_text()
-        except Exception:
+        except (
+            PdfReadError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            NotImplementedError,
+        ):
             text = ""
         for match in LINK_TEXT.finditer(text):
             value = match.group().rstrip(".,;:!?]}")

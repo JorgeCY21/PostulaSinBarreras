@@ -451,7 +451,7 @@ def cleanup_attachment(attachment):
     if attachment:
         try:
             store.delete_attachment(attachment["key"])
-        except Exception:
+        except Exception:  # noqa: BLE001 - deletion is best-effort after committing the new session state.
             logger.warning("attachment_cleanup_pending")
 
 

@@ -102,8 +102,7 @@ def test_stage_confirmation_and_institution_scope(client, monkeypatch):
 
     procedure = compile_procedure(
         [
-            "Solo colegios públicos. Examen presencial. Sede Valle, puerta 3. "
-            "Solo rinden el examen quienes reciban el aviso de aptitud."
+            "Solo colegios públicos. Examen presencial. Sede Valle, puerta 3. Solo rinden el examen quienes reciban el aviso de aptitud."
         ],
         json.dumps(raw),
     )
@@ -161,21 +160,20 @@ def test_numbered_stages_survive_sparse_model_output_and_storage():
 
     from app.domain import Procedure
 
-    document = "\n".join(
-        [
-            "Etapa 1. Inscripción y presentación de documentos.",
-            "Solo pueden postular estudiantes de instituciones educativas públicas.",
-            "Presenta tu constancia de matrícula.",
-            "Etapa 2. Revisión de expedientes.",
-            "La entidad avisará por correo a los postulantes declarados aptos.",
-            "Etapa 3. Examen.",
-            "Solo pueden rendir el examen quienes reciban el aviso oficial de aptitud.",
-            "Sede Valle, avenida Los Olivos 120, puerta 3, aula B-12.",
-            "Etapa 4. Entrevista personal.",
-            "Solo pasan a la entrevista quienes aprueben el examen.",
-            "El comité evalúa el uso adecuado del lenguaje y la capacidad de adaptación.",
-        ]
-    )
+    lines = [
+        "Etapa 1. Inscripción y presentación de documentos.",
+        "Solo pueden postular estudiantes de instituciones educativas públicas.",
+        "Presenta tu constancia de matrícula.",
+        "Etapa 2. Revisión de expedientes.",
+        "La entidad avisará por correo a los postulantes declarados aptos.",
+        "Etapa 3. Examen.",
+        "Solo pueden rendir el examen quienes reciban el aviso oficial de aptitud.",
+        "Sede Valle, avenida Los Olivos 120, puerta 3, aula B-12.",
+        "Etapa 4. Entrevista personal.",
+        "Solo pasan a la entrevista quienes aprueben el examen.",
+        "El comité evalúa el uso adecuado del lenguaje y la capacidad de adaptación.",
+    ]
+    document = "\n".join(lines)
     raw = {
         "schema_version": "1.0",
         "title": "Beca",

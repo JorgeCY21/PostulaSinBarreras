@@ -1,4 +1,4 @@
 src = ["backend"]
 
 [lint]
-extend-select = ["B023", "I", "LOG015", "PLW1508", "RUF100"]
+extend-select = ["B023", "BLE001", "I", "LOG015", "PLW1508", "RUF100"]
