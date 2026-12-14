@@ -241,8 +241,10 @@ def handler(event, context):
             acquired = True
             pages = extract_pages(
                 data,
-                recover_pages=lambda native: recover_scanned_pages(
-                    boto3.client("textract"), bucket, job["source_key"], job_id, native
+                recover_pages=lambda native,
+                source_key=job["source_key"],
+                upload_id=job_id: recover_scanned_pages(
+                    boto3.client("textract"), bucket, source_key, upload_id, native
                 ),
             )
             procedure = extract_with_bedrock(

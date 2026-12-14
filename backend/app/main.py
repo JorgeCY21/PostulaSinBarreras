@@ -1,4 +1,5 @@
 import hmac
+import logging
 import os
 import secrets
 import time
@@ -16,11 +17,13 @@ from app.domain import Closed, Key, Scalar, build_route, can_prepare
 from app.local import FIXTURES, LocalStore
 
 app = FastAPI(title="PostulaSinBarreras", version="1.0")
+logger = logging.getLogger(__name__)
 api = "/api/v1"
 cloud = os.getenv("APP_ENV", "local") == "aws"
 if cloud:
-    from app.aws import AwsStore
     from mangum import Mangum
+
+    from app.aws import AwsStore
 
     store = AwsStore()
     handler = Mangum(app, lifespan="off")
@@ -72,9 +75,7 @@ async def validation_error(request, error):
 @app.exception_handler(Exception)
 async def unexpected_error(request, error):
     request_id = str(uuid4())
-    import logging
-
-    logging.error("request_failed id=%s type=%s", request_id, type(error).__name__)
+    logger.error("request_failed id=%s type=%s", request_id, type(error).__name__)
     return JSONResponse(
         {
             "error": {
@@ -296,7 +297,8 @@ def start(body: Start, authorization: Auth = None):
         "completion": {},
         "revision": 0,
         "current_step": None,
-        "expires_at": int(time.time()) + int(os.getenv("SESSION_TTL_SECONDS", 2592000)),
+        "expires_at": int(time.time())
+        + int(os.getenv("SESSION_TTL_SECONDS", "2592000")),
     }
     if (
         job
