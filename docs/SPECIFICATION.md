@@ -23,6 +23,13 @@ Una casilla marcada indica que la capacidad está implementada en el alcance des
 
 **Regla de avance adoptada:** el denominador cuenta los requisitos obligatorios que aplican o requieren revisar las bases, con exclusión de los informativos. Los requisitos por determinar quedan fuera del cálculo. Marcar un requisito como preparado mantiene visible cualquier aviso de revisión. Esta regla actualiza el criterio original de RF-042 y RN-004.
 
+### Ruta progresiva
+
+- [x] **Avance por etapa (RF-024, RF-034, RF-042–043).** Documentos, revisión, examen, entrevista y resultados muestran su propio avance. Los documentos pueden llegar al 100 % mientras las demás etapas siguen pendientes.
+- [x] **Confirmación del pase (RF-024, RF-026).** Si las bases condicionan una etapa a la selección o notificación oficial, la guía incluye la cita y mantiene la etapa en espera hasta la confirmación del postulante.
+- [x] **Tipo de institución educativa (RF-016, RF-022–023).** Una restricción respaldada por las bases activa una pregunta de perfil sobre la procedencia pública o privada. La admisión explícita de ambas se indica en el requisito. Si el PDF omite ese dato, el sistema conserva el alcance sin especificar.
+- [x] **Detalles críticos con evidencia (RF-008, RF-028–030, RF-056–057).** Se muestran en negrita detalles contrastados como sede, dirección, puerta, hora y criterios de evaluación. Una dirección específica solo aparece cuando figura en las bases.
+
 ### P1 y P2 · Ampliaciones
 
 - [x] **OCR integrado (RF-014).** Textract recupera texto en páginas sin texto seleccionable. La reconstrucción por página tiene una prueba local con respuestas simuladas.

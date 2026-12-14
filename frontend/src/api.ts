@@ -1,9 +1,19 @@
 export const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 export type Answer = string | number | boolean | null
 export type Evidence = { page: number; excerpt: string }
+export type Stage = 'DOCUMENTS' | 'SCREENING' | 'EXAM' | 'INTERVIEW' | 'RESULTS' | 'OTHER'
+export type StageSummary = { id: Stage; locked: boolean; gate: Evidence | null; progress: Session['progress'] }
+export const stageLabels: Record<Stage, string> = {
+  DOCUMENTS: 'Inscripción y documentos',
+  SCREENING: 'Revisión de expedientes',
+  EXAM: 'Evaluaciones y exámenes',
+  INTERVIEW: 'Entrevista',
+  RESULTS: 'Resultados y cierre',
+  OTHER: 'Otros pasos',
+}
 export type Condition = { op: 'AND' | 'OR'; args: Condition[] } | { op: 'EQ' | 'NEQ' | 'GT' | 'GTE' | 'LT' | 'LTE' | 'IN' | 'EXISTS'; field: string }
 export type Question = { id: string; label: string; type: 'enum' | 'boolean' | 'integer' | 'string'; options: { value: string; label: string }[] }
-export type Requirement = { id: string; title: string; type: string; simple_instruction: string; steps?: string[]; sources: Evidence[]; mandatory: boolean; condition?: Condition | null; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string }
+export type Requirement = { id: string; title: string; type: string; simple_instruction: string; steps?: string[]; sources: Evidence[]; mandatory: boolean; condition?: Condition | null; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string; stage?: Stage; stage_locked?: boolean; institution_scope?: 'PUBLIC' | 'PRIVATE' | 'ANY' | 'UNSPECIFIED'; key_details?: { label: string; source: Evidence }[] }
 export type Summary = { procedure_id: string; version: string; title: string; institution: string | null; description: string | null; status: string }
 export type Procedure = Omit<Summary, 'procedure_id' | 'version'> & {
   dates: { label: string; literal: string; iso?: string | null; sources: Evidence[] }[];
@@ -16,6 +26,7 @@ export type Session = {
   expires_at?: number;
   answers: Record<string, Answer>; route: Requirement[];
   attachments?: Record<string, AttachmentReview>;
+  stages?: StageSummary[];
   progress: { completed: number; applicable: number; pending: number; optional: number; undetermined: number; needs_review: number; percent: number | null };
 }
 export type AttachmentReview = { expires_at: number; detected: string[]; not_detected: string[]; conflicts: string[] }

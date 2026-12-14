@@ -46,6 +46,175 @@ def private_status(session, requirement):
     )
 
 
+def test_stage_confirmation_and_institution_scope(client, monkeypatch):
+    raw = {
+        "schema_version": "1.0",
+        "title": "Beca",
+        "institution": "Institución",
+        "questions": [],
+        "dates": [],
+        "warnings": [],
+        "stage_order": ["DOCUMENTS", "EXAM", "INTERVIEW"],
+        "stage_gates": [
+            {
+                "stage": "EXAM",
+                "source": {
+                    "page": 1,
+                    "excerpt": "Solo rinden el examen quienes reciban el aviso de aptitud.",
+                },
+            }
+        ],
+        "requirements": [
+            {
+                "id": "R1",
+                "title": "Colegio público",
+                "type": "CONDITION",
+                "mandatory": True,
+                "simple_instruction": "Confirma tu procedencia.",
+                "condition": None,
+                "stage": "DOCUMENTS",
+                "institution_scope": "PUBLIC",
+                "sources": [{"page": 1, "excerpt": "Solo colegios públicos."}],
+            },
+            {
+                "id": "R2",
+                "title": "Rendir examen",
+                "type": "ACTION",
+                "mandatory": True,
+                "simple_instruction": "Asiste al examen.",
+                "condition": None,
+                "stage": "EXAM",
+                "sources": [{"page": 1, "excerpt": "Examen presencial."}],
+                "key_details": [
+                    {
+                        "label": "Sede",
+                        "source": {"page": 1, "excerpt": "Sede Valle, puerta 3."},
+                    },
+                    {
+                        "label": "Aula",
+                        "source": {"page": 1, "excerpt": "Aula inventada."},
+                    },
+                ],
+            },
+        ],
+    }
+    import json
+
+    procedure = compile_procedure(
+        [
+            "Solo colegios públicos. Examen presencial. Sede Valle, puerta 3. "
+            "Solo rinden el examen quienes reciban el aviso de aptitud."
+        ],
+        json.dumps(raw),
+    )
+    monkeypatch.setattr(store, "procedure", lambda *args: (procedure, "READY"))
+    base, headers, session = start(client)
+    assert private_status(session, "R1") == "UNDETERMINED"
+    assert (
+        session["route"][1]["key_details"][0]["source"]["excerpt"]
+        == "Sede Valle, puerta 3."
+    )
+    assert len(session["route"][1]["key_details"]) == 1
+    assert session["stages"][1]["locked"]
+    assert (
+        client.patch(
+            base + "/requirements/R2",
+            headers=headers,
+            json={"revision": 0, "status": "COMPLETED"},
+        ).status_code
+        == 422
+    )
+    response = client.put(
+        base + "/answers",
+        headers=headers,
+        json={"revision": 0, "answers": {"institution_type": "PRIVATE"}},
+    )
+    assert private_status(response.json(), "R1") == "NOT_APPLICABLE"
+    response = client.put(
+        base + "/answers",
+        headers=headers,
+        json={"revision": 1, "answers": {"institution_type": "PUBLIC"}},
+    )
+    assert private_status(response.json(), "R1") == "APPLICABLE"
+    response = client.patch(
+        base + "/requirements/R1",
+        headers=headers,
+        json={"revision": 2, "status": "COMPLETED"},
+    )
+    assert response.json()["stages"][0]["progress"]["percent"] == 100
+    assert response.json()["stages"][1]["locked"]
+    response = client.patch(
+        base + "/stages/EXAM", headers=headers, json={"revision": 3, "confirmed": True}
+    )
+    assert response.status_code == 200
+    assert not response.json()["stages"][1]["locked"]
+    response = client.patch(
+        base + "/requirements/R2",
+        headers=headers,
+        json={"revision": 4, "status": "COMPLETED"},
+    )
+    assert response.json()["stages"][1]["progress"]["percent"] == 100
+
+
+def test_numbered_stages_survive_sparse_model_output_and_storage():
+    import json
+
+    from app.domain import Procedure
+
+    document = "\n".join(
+        [
+            "Etapa 1. Inscripción y presentación de documentos.",
+            "Solo pueden postular estudiantes de instituciones educativas públicas.",
+            "Presenta tu constancia de matrícula.",
+            "Etapa 2. Revisión de expedientes.",
+            "La entidad avisará por correo a los postulantes declarados aptos.",
+            "Etapa 3. Examen.",
+            "Solo pueden rendir el examen quienes reciban el aviso oficial de aptitud.",
+            "Sede Valle, avenida Los Olivos 120, puerta 3, aula B-12.",
+            "Etapa 4. Entrevista personal.",
+            "Solo pasan a la entrevista quienes aprueben el examen.",
+            "El comité evalúa el uso adecuado del lenguaje y la capacidad de adaptación.",
+        ]
+    )
+    raw = {
+        "schema_version": "1.0",
+        "title": "Beca",
+        "institution": None,
+        "questions": [],
+        "dates": [],
+        "warnings": [],
+        "requirements": [
+            {
+                "id": "R1",
+                "title": "Constancia",
+                "type": "DOCUMENT",
+                "mandatory": True,
+                "simple_instruction": "Presenta tu constancia de matrícula.",
+                "condition": None,
+                "sources": [
+                    {"page": 1, "excerpt": "Presenta tu constancia de matrícula."}
+                ],
+            }
+        ],
+    }
+    compiled = compile_procedure([document], json.dumps(raw))
+    result = Procedure.model_validate_json(compiled.model_dump_json(exclude_unset=True))
+    assert result.stage_order == ["DOCUMENTS", "SCREENING", "EXAM", "INTERVIEW"]
+    assert {gate.stage for gate in result.stage_gates} == {"EXAM", "INTERVIEW"}
+    assert any(item.institution_scope == "PUBLIC" for item in result.requirements)
+    assert result.questions[-1].id == "institution_type"
+    for stage, detail in (
+        ("EXAM", "puerta 3"),
+        ("INTERVIEW", "capacidad de adaptación"),
+    ):
+        assert any(
+            detail in key.source.excerpt
+            for item in result.requirements
+            if item.stage == stage
+            for key in item.key_details
+        )
+
+
 def test_source_links_read_pdf_annotations_and_support_existing_procedures(
     client, monkeypatch
 ):

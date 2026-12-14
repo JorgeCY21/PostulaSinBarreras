@@ -6,11 +6,11 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays,
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError, closingDate, pathFor, sessionPath, uploadAccess, type Answer, type Procedure, type Session } from './api'
+import { api, ApiError, closingDate, pathFor, sessionPath, stageLabels, uploadAccess, type Answer, type Procedure, type Session } from './api'
 import { Catalog } from './Catalog'
 import { Source } from './DocumentSource'
 import { BasesLinks } from './DocumentGuidance'
-import { GuidedRouteView, GuidedStepView, RouteStatus } from './GuidedViews'
+import { GuidedRouteView, GuidedStepView, RouteStatus, StageProgress } from './GuidedViews'
 import { UploadPdf } from './UploadPdf'
 import { MyApplications } from './MyApplications'
 import { applicationSummary, calendarDeadline, deadlineReminder, downloadText } from './applicationExport'
@@ -424,15 +424,12 @@ function Guided() {
   const feedback = error != null ? <ErrorBox error={error} /> : null
   if (screen === 'perfil') return <div className="mx-auto max-w-4xl space-y-3"><Link className="back-link" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><Profile procedure={procedure.data} session={session} submit={async answers => { await change('/answers', 'PUT', { answers }, root + '/ruta') }} />{feedback}</div>
   if (rid) return item ? <GuidedStepView key={rid} item={item} session={session} procedure={procedure.data} index={stepIndex} steps={steps} id={id} token={token} path={procPath} root={root} busy={busy} go={go} prepare={complete => change('/requirements/' + encodeURIComponent(rid), 'PATCH', { status: complete ? 'COMPLETED' : 'PENDING' })} error={feedback} /> : <Navigate to={root + '/ruta'} replace />
-  if (screen === 'ruta') return <GuidedRouteView procedure={procedure.data} session={session} path={procPath} root={root} busy={busy} go={go} error={feedback} />
+  if (screen === 'ruta') return <GuidedRouteView procedure={procedure.data} session={session} path={procPath} root={root} busy={busy} go={go} confirmStage={(stage, confirmed) => change('/stages/' + stage, 'PATCH', { confirmed })} error={feedback} />
   if (screen !== 'resumen') return <Navigate to={root + '/ruta'} replace />
   const progress = session.progress
   const overview = procedure.data
   const reminderDate = calendarDeadline(overview)
-  const metrics = [
-    ['Pendientes', progress.pending], ['Por determinar', progress.undetermined],
-    ['Por revisar', progress.needs_review], ['Opcionales', progress.optional],
-  ] as const
+  const stages = session.stages ?? [{ id: 'DOCUMENTS' as const, gate: null, locked: false, progress }]
   return <section className="space-y-5">
     <div className="page-heading mb-0">
       <p className="eyebrow">{procedure.data.title}</p>
@@ -442,28 +439,22 @@ function Guided() {
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]">
       <div className="card min-w-0">
         <div className="section-title border-b border-line px-4 py-4 sm:px-6"><ListChecks aria-hidden /><h2>Requisitos</h2></div>
-        <ul className="divide-y divide-line">
-          {session.route.map(step => <li key={step.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+        {stages.map(stage => <section key={stage.id}>
+          <h3 className="bg-tint px-4 py-2 font-bold sm:px-6">{stageLabels[stage.id]}</h3>
+          <ul className="divide-y divide-line">
+          {session.route.filter(step => (step.stage ?? 'DOCUMENTS') === stage.id).map(step => <li key={step.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 flex-[1_1_13rem] items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent"><FileText aria-hidden className="size-4" /></span>
               <div className="min-w-0 space-y-1"><p className="font-bold wrap-anywhere">{step.title}</p><RouteStatus item={step} /></div>
             </div>
             {(step.applicability !== 'NOT_APPLICABLE' || session.attachments?.[step.id]) && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Ver guía de ' + step.title}>Ver guía <ArrowRight aria-hidden /></button>}
           </li>)}
-        </ul>
+          </ul>
+        </section>)}
       </div>
       <div className="advance-panel card row-start-1 space-y-4 p-5 sm:p-6 lg:col-start-2">
-        <div className="section-title"><CheckCircle2 aria-hidden /><h2>Tu avance</h2></div>
-        <div className="space-y-3" aria-live="polite">
-          {progress.percent === null ? <p className="text-sm text-muted">Sin requisitos aplicables confirmados.</p> : <>
-            <label className="flex flex-wrap items-end justify-between gap-2 text-sm text-muted" htmlFor="advance"><span>{progress.completed} de {progress.applicable} preparados</span><strong className="text-2xl leading-none text-ink tabular-nums">{progress.percent}%</strong></label>
-            <progress className="sr-only" id="advance" max={100} value={progress.percent} />
-            <div className="progress-track" aria-hidden="true"><span style={{ width: progress.percent + '%' }} /></div>
-          </>}
-          <dl className="grid grid-cols-2 gap-2">
-            {metrics.map(([label, value]) => <div key={label} className="rounded-lg border border-line bg-canvas px-3 py-2"><dt className="text-xs text-muted">{label}</dt><dd className="text-lg font-bold tabular-nums">{value}</dd></div>)}
-          </dl>
-        </div>
+        <div className="section-title"><CheckCircle2 aria-hidden /><h2>Avance por etapa</h2></div>
+        {stages.map(stage => <div key={stage.id} className="space-y-1"><h3 className="font-bold">{stageLabels[stage.id]}</h3><StageProgress stage={stage} /></div>)}
       </div>
     </div>
     <div className="actions">

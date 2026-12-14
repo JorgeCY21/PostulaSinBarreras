@@ -10,6 +10,14 @@ La API local usa /api/v1. FastAPI sirve documentación interactiva en /docs y el
 
 El catálogo público solo expone procedimientos publicados en AWS. Cada procedimiento se consulta por ID y versión. Para una cita usa el endpoint source y añade el fragmento de página al PDF. El audio acepta exclusivamente el ID de un requisito del procedimiento asociado a la sesión. El modo local indica indisponibilidad de Polly.
 
+## Ruta por etapas
+
+- La sesión devuelve `stages` con el orden de la ruta, avance por etapa, estado de espera y, cuando existe, la cita de la condición de pase. Las etapas pueden incluir inscripción, revisión documental, examen, entrevista y resultados.
+- `PATCH /api/v1/sessions/{session_id}/stages/{stage}` recibe `revision` y `confirmed`. Registra o deshace la confirmación del postulante de haber recibido el pase oficial. Una etapa en espera se puede consultar y bloquea las marcas de preparación.
+- `institution_scope` distingue el requisito de institución pública, privada, ambas explícitamente admitidas o alcance sin especificar. Cuando existe una restricción con evidencia textual, la pregunta `institution_type` permite evaluar si aplica al perfil.
+- `key_details` contiene detalles con su cita y página. Se conservan, por ejemplo, la sede, la puerta, los materiales y los criterios de evaluación que coincidan con el texto de las bases.
+- Los procedimientos anteriores conservan su sesión y preparación. La clasificación de etapas usa los títulos existentes cuando el procedimiento carece de etapa estructurada. Para recuperar detalles, condiciones o pases omitidos en el análisis anterior, se puede volver a subir el PDF.
+
 `GET /api/v1/procedures/{procedure_id}/versions/{version}/source-links` devuelve enlaces web incluidos en el texto o en anotaciones del PDF, con el número de página. Para las bases privadas se exige el mismo token de carga que para abrir la fuente. La API no visita las direcciones del PDF.
 
 La ingestión de operador se gestiona con la CLI IAM de [despliegue](DEPLOYMENT.md).

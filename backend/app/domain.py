@@ -60,12 +60,31 @@ class Group(Closed):
 
 Condition = Annotated[Leaf | Group, Field(discriminator="op")]
 
+Stage = Literal["DOCUMENTS", "SCREENING", "EXAM", "INTERVIEW", "RESULTS", "OTHER"]
+STAGES = ("DOCUMENTS", "SCREENING", "EXAM", "INTERVIEW", "RESULTS", "OTHER")
+INSTITUTION_QUESTION = "institution_type"
+
+
+class KeyDetail(Closed):
+    label: Annotated[str, Field(min_length=1, max_length=80)]
+    source: Source
+
+
+class StageGate(Closed):
+    stage: Stage
+    source: Source
+
 
 class Requirement(Closed):
     id: Key
     title: Text
     type: Literal["DOCUMENT", "ACTION", "CONDITION", "INFORMATION"]
     mandatory: bool
+    stage: Stage | None = None
+    institution_scope: Literal["PUBLIC", "PRIVATE", "ANY", "UNSPECIFIED"] = (
+        "UNSPECIFIED"
+    )
+    key_details: list[KeyDetail] = Field(default_factory=list, max_length=8)
     simple_instruction: Text
     steps: list[Annotated[str, Field(min_length=1, max_length=240)]] = Field(
         default_factory=list, max_length=4
@@ -101,6 +120,8 @@ class Procedure(Closed):
     description: Text | None = None
     official_url: None = None
     document_links: list[DocumentLink] | None = Field(default=None, max_length=50)
+    stage_order: list[Stage] = Field(default_factory=list, max_length=6)
+    stage_gates: list[StageGate] = Field(default_factory=list, max_length=6)
     questions: list[Question] = Field(max_length=25)
     requirements: list[Requirement] = Field(min_length=1, max_length=60)
     dates: list[Deadline] = Field(max_length=20)
@@ -109,6 +130,10 @@ class Procedure(Closed):
     @model_validator(mode="after")
     def validate_graph(self):
         questions = {question.id: question for question in self.questions}
+        if len(set(self.stage_order)) != len(self.stage_order) or len(
+            {gate.stage for gate in self.stage_gates}
+        ) != len(self.stage_gates):
+            raise ValueError("Etapas duplicadas")
         requirements = {item.id: item.dependencies for item in self.requirements}
         if len(questions) != len(self.questions) or len(requirements) != len(
             self.requirements
@@ -180,36 +205,85 @@ def evaluate(node, questions, answers):
 
 
 def can_prepare(item):
-    return item["applicability"] in {"APPLICABLE", "NEEDS_REVIEW"} and (
-        item["type"] != "INFORMATION"
+    return (
+        not item.get("stage_locked", False)
+        and item["applicability"] in {"APPLICABLE", "NEEDS_REVIEW"}
+        and item["type"] != "INFORMATION"
     )
 
 
-def build_route(procedure, answers, completion):
+def requirement_stage(item):
+    if item.stage:
+        return item.stage
+    title = item.title.casefold()
+    if item.type != "DOCUMENT":
+        if "entrevista" in title:
+            return "INTERVIEW"
+        if any(term in title for term in ("examen", "prueba de", "evaluación técnica")):
+            return "EXAM"
+        if any(
+            term in title
+            for term in (
+                "revisión documental",
+                "evaluación curricular",
+                "lista de aptos",
+            )
+        ):
+            return "SCREENING"
+        if any(term in title for term in ("resultados", "lista de ganadores")):
+            return "RESULTS"
+    return "DOCUMENTS" if item.type != "INFORMATION" else "OTHER"
+
+
+def build_route(procedure, answers, completion, confirmed_stages=()):
     questions = {question.id: question for question in procedure.questions}
+    gates = {gate.stage for gate in procedure.stage_gates}
+    stage_order = list(dict.fromkeys([*procedure.stage_order, *STAGES]))
     items = []
     for requirement in procedure.ordered_requirements():
         status = "NEEDS_REVIEW"
         if requirement.verification_status == "TEXT_MATCHED":
             result = evaluate(requirement.condition, questions, answers)
+            if requirement.institution_scope in {"PUBLIC", "PRIVATE"}:
+                institution = answers.get(INSTITUTION_QUESTION)
+                if institution is None and result is not False:
+                    result = None
+                elif (
+                    institution is not None
+                    and institution != requirement.institution_scope
+                ):
+                    result = False
             status = {
                 True: "APPLICABLE",
                 False: "NOT_APPLICABLE",
                 None: "UNDETERMINED",
             }[result]
+        stage = requirement_stage(requirement)
         items.append(
             {
                 **requirement.model_dump(),
                 "applicability": status,
                 "completion": completion.get(requirement.id, "PENDING"),
+                "stage": stage,
+                "stage_locked": stage in gates and stage not in confirmed_stages,
             }
         )
+    items.sort(key=lambda item: stage_order.index(item["stage"]))
+    return items, summarize_progress(items)
+
+
+def summarize_progress(items, include_locked=False):
     applicable = [item for item in items if item["applicability"] == "APPLICABLE"]
-    required = [item for item in items if item["mandatory"] and can_prepare(item)]
+    required = [
+        item
+        for item in items
+        if item["mandatory"]
+        and can_prepare({**item, "stage_locked": False} if include_locked else item)
+    ]
     completed = sum(item["completion"] == "COMPLETED" for item in required)
     undetermined = sum(item["applicability"] == "UNDETERMINED" for item in items)
     needs_review = sum(item["applicability"] == "NEEDS_REVIEW" for item in items)
-    return items, {
+    return {
         "completed": completed,
         "applicable": len(required),
         "pending": len(required) - completed,

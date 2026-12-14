@@ -19,7 +19,15 @@ from app.attachments import (
     inspect_attachment,
 )
 from app.compiler import InvalidPDF, digest, extract_document_links
-from app.domain import Closed, Key, Scalar, build_route, can_prepare
+from app.domain import (
+    Closed,
+    Key,
+    Scalar,
+    Stage,
+    build_route,
+    can_prepare,
+    summarize_progress,
+)
 from app.local import FIXTURES, LocalStore
 
 app = FastAPI(title="PostulaSinBarreras", version="1.0")
@@ -115,6 +123,10 @@ class Position(Revision):
     current_step: Key
 
 
+class StageConfirmation(Revision):
+    confirmed: bool
+
+
 class Audio(Closed):
     requirement_id: Key
 
@@ -178,7 +190,13 @@ def get_session(session_id, auth):
 
 
 def view(session_id, data, procedure):
-    route, progress = build_route(procedure, data["answers"], data["completion"])
+    route, progress = build_route(
+        procedure, data["answers"], data["completion"], data.get("confirmed_stages", [])
+    )
+    gates = {gate.stage: gate.source for gate in procedure.stage_gates}
+    stages = {}
+    for item in route:
+        stages.setdefault(item["stage"], []).append(item)
     return {
         "session_id": session_id,
         "procedure_id": data["procedure_id"],
@@ -189,6 +207,15 @@ def view(session_id, data, procedure):
         "expires_at": data["expires_at"],
         "route": route,
         "progress": progress,
+        "stages": [
+            {
+                "id": stage,
+                "locked": items[0]["stage_locked"],
+                "gate": gates.get(stage),
+                "progress": summarize_progress(items, include_locked=True),
+            }
+            for stage, items in stages.items()
+        ],
         "attachments": {
             rid: {name: value for name, value in item.items() if name != "key"}
             for rid, item in data.get("attachments", {}).items()
@@ -367,7 +394,9 @@ def update_requirement(
     session_id: str, rid: str, body: UpdateRequirement, authorization: Auth = None
 ):
     data, procedure = editable(session_id, authorization, body.revision)
-    route, _ = build_route(procedure, data["answers"], data["completion"])
+    route, _ = build_route(
+        procedure, data["answers"], data["completion"], data.get("confirmed_stages", [])
+    )
     if not any(item["id"] == rid and can_prepare(item) for item in route):
         fail(
             422,
@@ -375,6 +404,22 @@ def update_requirement(
             "Este paso requiere confirmación o no aplica a tu perfil.",
         )
     data["completion"][rid] = body.status
+    return commit(session_id, data, body.revision, procedure)
+
+
+@app.patch(api + "/sessions/{session_id}/stages/{stage}")
+def confirm_stage(
+    session_id: str, stage: Stage, body: StageConfirmation, authorization: Auth = None
+):
+    data, procedure = editable(session_id, authorization, body.revision)
+    if not any(gate.stage == stage for gate in procedure.stage_gates):
+        fail(422, "NO_STAGE_GATE", "Esta etapa no requiere confirmar un pase oficial.")
+    confirmed = set(data.get("confirmed_stages", []))
+    if body.confirmed:
+        confirmed.add(stage)
+    else:
+        confirmed.discard(stage)
+    data["confirmed_stages"] = sorted(confirmed)
     return commit(session_id, data, body.revision, procedure)
 
 
@@ -422,7 +467,9 @@ async def attach_requirement(
     data, procedure = await run_in_threadpool(
         editable, session_id, authorization, revision
     )
-    route, _ = build_route(procedure, data["answers"], data["completion"])
+    route, _ = build_route(
+        procedure, data["answers"], data["completion"], data.get("confirmed_stages", [])
+    )
     item = next(
         (
             item

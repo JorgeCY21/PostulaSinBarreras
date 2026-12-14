@@ -9,6 +9,7 @@ import { pendingPdfKey, usePdfAnalysis } from './usePdfAnalysis'
 function ApplicationCard({ entry, onForget }: { entry: SavedApplication; onForget: () => void }) {
   const session = useQuery(applicationQuery(entry))
   const data = session.data
+  const preparation = data?.stages?.find(stage => stage.id === 'DOCUMENTS')?.progress ?? data?.progress
   const path = entry.path ?? (data ? pathFor(data.procedure_id, data.version) : '')
   const procedure = useQuery({
     queryKey: [path],
@@ -25,7 +26,7 @@ function ApplicationCard({ entry, onForget }: { entry: SavedApplication; onForge
     {expired ? <div className="space-y-2"><p>La sesión ya no está disponible.</p><button className="action" onClick={onForget}>Quitar de la lista</button></div>
       : session.isError ? <div className="space-y-2"><p role="alert">No pudimos consultar tu avance.</p><button className="action" onClick={() => void session.refetch()}>Reintentar</button></div>
       : data && <>
-        <p>{data.progress.applicable ? `${data.progress.completed} de ${data.progress.applicable} requisitos preparados` : 'Aún no hay requisitos aplicables confirmados.'}</p>
+        <p>{preparation?.applicable ? `Preparación: ${preparation.completed} de ${preparation.applicable} requisitos listos` : 'Consulta el avance por etapas en tu ruta.'}</p>
         <Link className="action primary" to={`/postulacion/${encodeURIComponent(entry.id)}/ruta`}>Continuar <ArrowRight aria-hidden /></Link>
       </>}
   </article>

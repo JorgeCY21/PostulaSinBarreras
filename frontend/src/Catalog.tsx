@@ -48,7 +48,8 @@ function Opportunity({ item, detail, loadingDetail, session }: {
   const status = detail?.status ?? item.status
   const { label, Icon, tone } = routeStatus(status)
   const href = `/convocatorias/${encodeURIComponent(item.procedure_id)}/${encodeURIComponent(item.version)}`
-  const progressLabel = session ? `${session.progress.completed} de ${session.progress.applicable} requisitos listos` : ''
+  const documentProgress = session?.stages?.find(stage => stage.id === 'DOCUMENTS')?.progress ?? session?.progress
+  const progressLabel = documentProgress ? `Preparación: ${documentProgress.completed} de ${documentProgress.applicable} requisitos listos` : ''
   return <article className="card opportunity-card">
     <div className="opportunity-identity">
       <span className="catalog-icon"><GraduationCap aria-hidden /></span>
@@ -67,9 +68,9 @@ function Opportunity({ item, detail, loadingDetail, session }: {
       </ul>
       <span className={`pill ${tone}`}><Icon aria-hidden /> {label}</span>
       {session && <div className="w-full max-w-56 space-y-1 text-sm font-semibold">
-        {session.progress.applicable > 0 ? <>
+        {documentProgress && documentProgress.applicable > 0 ? <>
           <p>{progressLabel}</p>
-          <progress className="hero-progress" aria-label={progressLabel} value={session.progress.completed} max={session.progress.applicable} />
+          <progress className="hero-progress" aria-label={progressLabel} value={documentProgress.completed} max={documentProgress.applicable} />
         </> : <p>Aún no se ha determinado el progreso.</p>}
       </div>}
       {(session || isReady(status)) && <Link className="action primary catalog-arrow" to={session ? `/postulacion/${encodeURIComponent(session.session_id)}/ruta` : href} aria-label={`${session ? 'Continuar mi ruta' : 'Ver convocatoria'}: ${title}`}>

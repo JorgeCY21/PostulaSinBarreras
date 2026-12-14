@@ -7,10 +7,11 @@ from urllib.parse import urlsplit
 
 from pypdf import PdfReader
 
-from app.domain import DocumentLink, Procedure
+from app.domain import INSTITUTION_QUESTION, DocumentLink, Procedure, Question
+from app.process_stages import enrich_process
 
 MAX_BYTES = 10 * 1024 * 1024
-PROMPT_VERSION = "8"
+PROMPT_VERSION = "10"
 EXTRACTOR_VERSION = "pypdf-textract-links-2"
 
 
@@ -140,6 +141,9 @@ def verify(procedure, pages):
         )
 
     for item in procedure.requirements:
+        item.key_details = [
+            detail for detail in item.key_details if matches(detail.source)
+        ]
         if (
             item.verification_status != "NEEDS_REVIEW"
             and item.sources
@@ -148,6 +152,47 @@ def verify(procedure, pages):
             item.verification_status = "TEXT_MATCHED"
         else:
             item.verification_status = "NEEDS_REVIEW"
+        if item.institution_scope in {"PUBLIC", "PRIVATE"}:
+            wording = " ".join(
+                normalize(source.excerpt).casefold()
+                for source in item.sources
+                if matches(source)
+            )
+            words = (
+                r"public|públi|estatal"
+                if item.institution_scope == "PUBLIC"
+                else r"privad|particular"
+            )
+            if not re.search(words, wording):
+                item.verification_status = "NEEDS_REVIEW"
+    procedure.stage_gates = [
+        gate for gate in procedure.stage_gates if matches(gate.source)
+    ]
+    enrich_process(procedure, pages)
+    if any(
+        item.verification_status == "TEXT_MATCHED"
+        and item.institution_scope in {"PUBLIC", "PRIVATE"}
+        for item in procedure.requirements
+    ) and not any(
+        question.id == INSTITUTION_QUESTION for question in procedure.questions
+    ):
+        if len(procedure.questions) >= 25:
+            raise ValueError(
+                "Hay demasiadas preguntas para añadir el tipo de institución."
+            )
+        procedure.questions.append(
+            Question.model_validate(
+                {
+                    "id": INSTITUTION_QUESTION,
+                    "type": "enum",
+                    "label": "¿Tu institución educativa de procedencia es pública o privada?",
+                    "options": [
+                        {"value": "PUBLIC", "label": "Pública"},
+                        {"value": "PRIVATE", "label": "Privada"},
+                    ],
+                }
+            )
+        )
     verified = [date for date in procedure.dates if all(map(matches, date.sources))]
     if len(verified) < len(procedure.dates):
         procedure.warnings = procedure.warnings[:29] + [

@@ -34,6 +34,8 @@ También puedes [subir las bases públicas de otra convocatoria](https://main.d1
 
 El sistema guarda el avance por convocatoria y permite marcar un requisito preparado mientras conserva cualquier aviso de revisión de las bases. Así el usuario puede avanzar y saber qué información necesita contrastar.
 
+La ruta muestra el avance de cada etapa por separado. Si las bases exigen un pase oficial, la etapa correspondiente queda en espera hasta que lo confirmes. La guía también comprueba las restricciones documentadas sobre institución educativa pública o privada y destaca las indicaciones citadas para exámenes y entrevistas, como la sede, la puerta de ingreso o los criterios de evaluación.
+
 ## Arquitectura en AWS
 
 ```mermaid

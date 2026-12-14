@@ -1,4 +1,4 @@
-import { closingDate, type Procedure, type Session } from './api'
+import { closingDate, stageLabels, type Procedure, type Session } from './api'
 
 export function applicationSummary(procedure: Procedure, session: Session) {
   const deadline = closingDate(procedure)
@@ -6,12 +6,16 @@ export function applicationSummary(procedure: Procedure, session: Session) {
     'PostulaSinBarreras · Resumen de preparación',
     procedure.title,
     ...(deadline ? [`Cierre de postulaciones el ${deadline.literal}`] : []),
-    `Avance: ${session.progress.completed} de ${session.progress.applicable} requisitos preparados`,
+    ...(session.stages ? session.stages.map(stage => stage.locked
+      ? `${stageLabels[stage.id]}: pendiente de confirmación oficial`
+      : `${stageLabels[stage.id]}: ${stage.progress.completed} de ${stage.progress.applicable} requisitos preparados`)
+      : [`Avance: ${session.progress.completed} de ${session.progress.applicable} requisitos preparados`]),
     '',
   ]
   for (const item of session.route) {
     if (item.applicability === 'NOT_APPLICABLE') continue
-    const state = item.type === 'INFORMATION' ? 'Informativo'
+    const state = item.stage_locked ? 'Esperando pase oficial'
+      : item.type === 'INFORMATION' ? 'Informativo'
       : item.completion === 'COMPLETED' ? 'Preparado'
       : item.applicability === 'UNDETERMINED' ? 'Por determinar' : 'Pendiente'
     const review = item.applicability === 'NEEDS_REVIEW' ? ' · Requiere revisar las bases' : ''

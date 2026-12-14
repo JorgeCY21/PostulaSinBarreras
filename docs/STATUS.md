@@ -12,7 +12,10 @@
 - [x] **Análisis con evidencia.** El backend extrae texto por página, valida la salida de Bedrock y contrasta las citas. Los requisitos con evidencia pendiente conservan el aviso para revisar las bases.
 - [x] **Perfil y ruta personalizada.** Beca Horizonte genera rutas distintas para una persona matriculada y una egresada. Cambiar el perfil recalcula los requisitos mediante reglas.
 - [x] **Guía paso a paso.** Cada requisito tiene instrucciones y acceso a las bases. El audio de la plataforma tiene control de velocidad.
-- [x] **Accesos y trámites documentales.** El repositorio extrae enlaces escritos y enlaces clicables de las bases con su página original. Cada requisito documental muestra orientación para conseguirlo. Hay accesos oficiales para trámites reconocidos y alternativas de búsqueda cuando faltan datos. Pendiente de publicación.
+- [x] **Accesos y trámites documentales.** La demo extrae enlaces escritos y enlaces clicables de las bases con su página original. Cada requisito documental muestra orientación para conseguirlo, con accesos oficiales para trámites reconocidos y alternativas de búsqueda.
+- [x] **Ruta por etapas publicada.** Cada etapa tiene su propio avance. Cuando las bases exigen un pase, la etapa queda en espera hasta que el postulante confirma la notificación oficial.
+- [x] **Institución educativa y detalles del proceso.** La guía muestra restricciones respaldadas sobre procedencia pública o privada e indicaciones contrastadas como sedes, puertas y criterios de evaluación. Las rutas anteriores conservan su avance y se agrupan usando los títulos existentes.
+- [ ] **Extracción por etapas en AWS.** El frontend y el backend de la ruta por etapas están publicados. El primer análisis de un PDF ficticio devolvió solo documentos. En local se corrigió el caso leyendo también los encabezados numerados y las condiciones expresas de las bases. Falta publicar este refuerzo y repetir la prueba en AWS. AWS CLI no pudo renovar el perfil `postula` desde la sesión de trabajo.
 - [x] **Avance y resumen.** Se pueden marcar requisitos como preparados y deshacer la marca. El avance incluye los requisitos obligatorios que requieren revisar las bases y mantiene el aviso de revisión.
 - [x] **Mis postulaciones.** Se pueden retomar varias rutas en el mismo navegador. Los PDF analizados quedan disponibles aunque todavía no se haya iniciado una postulación.
 - [x] **Mejoras de la guía publicadas.** La demo incluye explicación adicional con la cita, descarga del resumen, recordatorio de calendario para cierres confirmados y dictado opcional en navegadores compatibles.
@@ -33,7 +36,7 @@
 ## Ingeniería y entrega
 
 - [x] **Repositorio reproducible.** README actualizado, lockfile del frontend, variables de ejemplo, plantilla AWS SAM, contrato OpenAPI y documentación de despliegue.
-- [x] **Pruebas locales.** Pasaron 12 pruebas del backend, 8 del frontend, la verificación de tipos y la compilación. La CLI de revisión se comprobó con S3 y DynamoDB simulados para validar la publicación de una versión nueva y el rechazo de duplicados.
+- [x] **Pruebas locales.** Pasaron 15 pruebas del backend, 8 del frontend, la verificación de tipos y la compilación. Las pruebas cubren el filtro por colegio público, documentos al 100 %, bloqueo del examen, pase oficial y detalle respaldado. Un caso adicional verifica que la estructura de las etapas, la puerta y los criterios de entrevista sobrevivan al guardar la extracción.
 - [x] **Corrección del lint de CI.** Se incorporó la configuración de Ruff y se corrigieron los avisos detectados desde la raíz del repositorio.
 - [ ] **Confirmar GitHub Actions en la revisión final.** Revisar el resultado del workflow remoto y comprobar que el repositorio y el README abran sin sesión.
 - [ ] **Grabar, compartir y entregar el video final.** Las bases piden un video por equipo, con un máximo de cinco minutos. El detalle está en el [checklist de entrega](CHECKLIST_ENTREGA.md).
