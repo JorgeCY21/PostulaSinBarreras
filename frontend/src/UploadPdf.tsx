@@ -1,12 +1,23 @@
-import { useId, useState, type DragEvent, type FormEvent } from 'react'
+import { useId, useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, CircleAlert, Clock, FileUp, ListChecks } from 'lucide-react'
+import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, Clock, FileUp, Info, ListChecks, LockKeyhole, ScanText } from 'lucide-react'
 import { api, ApiError, pathFor } from './api'
 
 const pendingKey = 'postula.pending-upload'
-const limits = 2 * 1024 * 1024
+const maxPdfBytes = 2 * 1024 * 1024
 const pollInterval = 3000
+const guideSteps = [
+  { Icon: FileUp, label: 'Sube el PDF' },
+  { Icon: ScanText, label: 'Lo analizamos' },
+  { Icon: ListChecks, label: 'Recibe tu ruta' },
+]
+const beforeUpload = [
+  { Icon: BookOpen, label: 'Usa las bases públicas, con texto seleccionable o un escaneo legible.' },
+  { Icon: LockKeyhole, label: 'Evita subir documentos personales.' },
+  { Icon: ScanText, label: 'El análisis usa inteligencia artificial (IA).' },
+  { Icon: Clock, label: 'El acceso a la carga vence en siete días.' },
+]
 type Job = {
   status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
   procedure_id?: string
@@ -14,8 +25,23 @@ type Job = {
   safe_error?: string
 }
 
+function validatePdf(file?: File) {
+  if (!file) return ''
+  if (!file.name.toLowerCase().endsWith('.pdf')) return 'Este archivo no es un PDF. Elige un archivo .pdf.'
+  if (file.size === 0) return 'El PDF está vacío. Elige otro archivo.'
+  if (file.size > maxPdfBytes) return 'El PDF pesa más de 2 MB. Elige un archivo más pequeño.'
+  return ''
+}
+
+function formatFileSize(size: number) {
+  if (size < 1024) return `${size} ${size === 1 ? 'byte' : 'bytes'}`
+  const format = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 1 })
+  return size < 1024 * 1024 ? `${format.format(size / 1024)} KB` : `${format.format(size / (1024 * 1024))} MB`
+}
+
 export function UploadPdf({ embedded = false, localMode = false }: { embedded?: boolean; localMode?: boolean }) {
   const inputId = useId()
+  const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File>()
   const [token, setToken] = useState(() => localStorage.getItem(pendingKey) ?? '')
   const [fileError, setFileError] = useState('')
@@ -36,12 +62,21 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
   const active = Boolean(token) && !job.error && result?.status !== 'READY' && result?.status !== 'FAILED'
   const failed = !job.error && result?.status === 'FAILED'
   const disabled = busy || active
+  const cannotSubmit = !file || Boolean(fileError) || disabled
+  const submitLabel = busy ? 'Subiendo…' : active ? result?.status === 'PROCESSING' ? 'Analizando…' : result?.status === 'PENDING' ? 'En cola…' : 'Consultando…'
+    : failed || submitError ? 'Reintentar análisis' : 'Analizar PDF'
+  const submitHint = busy ? 'Espera a que termine la carga.' : active ? 'Puedes volver a esta página para consultar el avance.'
+    : fileError ? 'Elige un PDF válido para continuar.' : !file ? 'Elige un PDF para continuar.' : ''
 
   function selectFile(next?: File) {
     setSubmitError('')
-    setFileError(next && (!next.name.toLowerCase().endsWith('.pdf') || next.size > limits || next.size === 0)
-      ? 'Elige un PDF que no esté vacío y pese como máximo 2 MB.' : '')
+    setFileError(validatePdf(next))
     setFile(next)
+  }
+
+  function removeFile() {
+    selectFile()
+    input.current?.focus()
   }
 
   function dropFile(event: DragEvent<HTMLDivElement>) {
@@ -59,7 +94,7 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!file || fileError || disabled) return
+    if (!file || cannotSubmit) return
     setBusy(true)
     setSubmitError('')
     try {
@@ -73,17 +108,27 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
     }
   }
 
-  return <section id={embedded ? 'analiza-bases' : undefined} tabIndex={embedded ? -1 : undefined} aria-labelledby={`${inputId}-title`} className={embedded ? 'upload-entry' : 'panel upload-page'}>
+  const localNotice = localMode && <p className="notice upload-local-note">
+    <Info aria-hidden /> <span>El análisis de PDF está disponible en la demo en AWS. Desde el modo local puedes explorar <Link to="/convocatorias" className="font-medium underline">Convocatorias</Link>.</span>
+  </p>
+
+  return <section id={embedded ? 'analiza-bases' : undefined} tabIndex={embedded ? -1 : undefined} aria-labelledby={`${inputId}-title`} className={embedded ? 'upload-entry' : 'upload-page'}>
     <div className="upload-intro">
-      <span className="catalog-icon"><FileUp aria-hidden /></span>
-      {embedded ? <h2 id={`${inputId}-title`}>Analiza tus propias bases</h2> : <h1 id={`${inputId}-title`}>Subir bases PDF</h1>}
-      <p className="max-w-[45ch] text-sm text-muted">Sube las bases de una convocatoria para encontrar sus requisitos y preparar tu ruta.</p>
-      {embedded && <Link className="action hero-upload" to="/subir-pdf"><FileUp aria-hidden /> Subir un PDF</Link>}
-      <p className="text-sm text-muted">Usa bases públicas con texto seleccionable o un escaneo legible. Evita documentos personales. El análisis usa IA y el acceso a la carga vence en siete días.</p>
-      {localMode && <p className="text-sm font-semibold text-caution">En modo local puedes explorar el catálogo. El análisis de PDF está disponible en la demo en AWS.</p>}
+      {embedded ? <>
+        <span className="catalog-icon"><FileUp aria-hidden /></span>
+        <h2 id={`${inputId}-title`}>Analiza tus propias bases</h2>
+        <p className="max-w-[45ch] text-sm text-muted">Sube las bases de una convocatoria para encontrar sus requisitos y preparar tu ruta.</p>
+        <Link className="action hero-upload" to="/subir-pdf"><FileUp aria-hidden /> Subir un PDF</Link>
+        <p className="text-sm text-muted">Usa bases públicas con texto seleccionable o un escaneo legible. Evita documentos personales. El análisis usa IA y el acceso a la carga vence en siete días.</p>
+        {localNotice}
+      </> : <>
+        <p className="eyebrow hero-kicker">Subir bases PDF</p>
+        <h1 id={`${inputId}-title`}>Sube las <em className="opportunity-accent">bases.</em></h1>
+        <p className="lead text-ink">Descubre qué te piden y arma tu ruta de postulación, paso a paso.</p>
+      </>}
     </div>
     <div className="upload-workflow">
-      <form className="grid gap-3" onSubmit={submit}>
+      <form className="upload-form" onSubmit={submit}>
         <div className="pdf-dropzone" data-dragging={dragging} data-disabled={disabled}
           onDragOver={event => {
             event.preventDefault()
@@ -92,16 +137,29 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
           }}
           onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false) }}
           onDrop={dropFile}>
-          <FileUp aria-hidden className="size-5 text-accent" />
-          <p className="font-bold">Selecciona las bases en PDF</p>
-          <p id={`${inputId}-help`} className="text-sm text-muted">Arrastra un PDF aquí o elígelo con el botón. Máximo 2 MB.</p>
-          <input id={inputId} type="file" accept="application/pdf,.pdf" className="pdf-file-input sr-only" aria-label="Elegir PDF" aria-describedby={`${inputId}-help${fileError ? ` ${inputId}-error` : ''}`} aria-invalid={Boolean(fileError)} disabled={disabled}
+          <span className="pdf-drop-icon" aria-hidden><FileUp /></span>
+          <p className="pdf-drop-title">{dragging ? 'Suelta el PDF aquí' : 'Selecciona las bases en PDF'}</p>
+          <p id={`${inputId}-help`} className="max-w-[36ch] text-sm text-muted">Arrastra un PDF aquí o elígelo con el botón. Máximo 2 MB.</p>
+          {!embedded && <p className="text-sm text-muted">Usa bases públicas y evita documentos personales.</p>}
+          <input ref={input} id={inputId} type="file" accept="application/pdf,.pdf" className="pdf-file-input sr-only" aria-label="Elegir PDF" aria-describedby={`${inputId}-help${fileError ? ` ${inputId}-error` : ''}`} aria-invalid={Boolean(fileError)} disabled={disabled}
             onChange={event => { selectFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} />
           <label htmlFor={inputId} className="action pdf-file-button" aria-hidden="true">Elegir PDF</label>
-          {file && <p className="text-sm font-semibold wrap-anywhere" role="status">Archivo seleccionado: {file.name}</p>}
-          {fileError && <p className="text-sm font-semibold text-danger" id={`${inputId}-error`} role="alert">{fileError}</p>}
         </div>
-        <button className="action primary justify-self-start" type="submit" disabled={!file || Boolean(fileError) || disabled}>{busy ? 'Subiendo…' : failed || submitError ? 'Reintentar análisis' : 'Analizar PDF'}</button>
+        <div className="pdf-selection-summary" role="status" aria-atomic="true">
+          {file && !fileError && <div className="pdf-selection">
+            <CheckCircle2 className="pdf-selection-check size-5 shrink-0" aria-hidden />
+            <p className="min-w-0 wrap-anywhere"><strong className="block">{file.name}</strong><span className="text-xs text-muted">PDF seleccionado · {formatFileSize(file.size)}</span></p>
+            {!disabled && <button type="button" className="action" onClick={removeFile}>Quitar<span className="sr-only"> el PDF seleccionado</span></button>}
+          </div>}
+        </div>
+        {fileError && <p className="notice notice-error" id={`${inputId}-error`} role="alert"><CircleAlert aria-hidden />{fileError}</p>}
+        <div className="pdf-submit-area">
+          {!embedded && localNotice}
+          <div className="pdf-submit">
+            <button className="action primary pdf-submit-button" type="submit" aria-disabled={cannotSubmit} aria-describedby={submitHint ? `${inputId}-submit-help` : undefined}>{submitLabel}</button>
+            {submitHint && <p id={`${inputId}-submit-help`} className="text-sm text-muted">{submitHint}</p>}
+          </div>
+        </div>
       </form>
       {submitError && <p className="notice notice-error" role="alert"><CircleAlert aria-hidden />{submitError}</p>}
       <div className="upload-status" role="status" aria-atomic="true">
@@ -120,5 +178,19 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
         Ver mi orientación <ArrowRight aria-hidden />
       </Link>}
     </div>
+    {!embedded && <div className="upload-guide">
+      <section aria-labelledby={`${inputId}-steps`}>
+        <h2 id={`${inputId}-steps`}>Cómo funciona</h2>
+        <ol className="upload-steps" role="list">
+          {guideSteps.map(({ Icon, label }, index) => <li key={label}><Icon aria-hidden className="size-4 shrink-0" /><span><span className="sr-only">Paso {index + 1}: </span>{label}</span></li>)}
+        </ol>
+      </section>
+      <section className="upload-before" aria-labelledby={`${inputId}-before`}>
+        <h2 id={`${inputId}-before`}>Antes de subir</h2>
+        <ul role="list">
+          {beforeUpload.map(({ Icon, label }) => <li key={label}><Icon aria-hidden className="size-4 shrink-0" /><span>{label}</span></li>)}
+        </ul>
+      </section>
+    </div>}
   </section>
 }

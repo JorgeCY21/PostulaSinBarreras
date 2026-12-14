@@ -82,6 +82,7 @@ function AccessibilityTools({ size, contrast, toggleSize, toggleContrast, label 
 function Shell() {
   const location = useLocation()
   const isHome = location.pathname === '/'
+  const isUpload = location.pathname === '/subir-pdf'
   const header = useRef<HTMLElement>(null)
   const main = useRef<HTMLElement>(null)
   const [size, setSize] = useState(localStorage.getItem('postula.size') === 'large')
@@ -120,7 +121,7 @@ function Shell() {
       </nav>
       <AccessibilityTools {...preferences} label="Preferencias de accesibilidad" />
     </div></header>
-    <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : location.pathname === '/convocatorias' ? 'site-frame catalog-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
+    <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : location.pathname === '/convocatorias' ? 'site-frame catalog-main' : isUpload ? 'site-frame upload-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
       {!isHome && localNotice}
       <Routes>
         <Route path="/" element={<Home localNotice={localNotice} />} />

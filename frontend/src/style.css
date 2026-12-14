@@ -193,7 +193,7 @@
   .catalog-main .mode-line { @apply lg:mb-1; }
   .catalog-page { @apply grid gap-7 sm:gap-9; }
   .catalog-heading { @apply relative isolate grid justify-items-start gap-4 overflow-hidden rounded-xl border border-line bg-paper px-4 py-6 sm:px-9 sm:py-9; }
-  .catalog-heading::before {
+  .catalog-heading::before, .upload-page > .upload-intro::before {
     content: "";
     @apply pointer-events-none absolute -end-16 -bottom-28 -z-10 h-[125%] w-[50%] min-w-56 rounded-t-full border border-accent/15 bg-tint/55 sm:-end-5;
   }
@@ -224,14 +224,53 @@
   .upload-entry { @apply grid min-w-0 items-start gap-5 rounded-xl border border-dashed border-accent/55 bg-paper p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-8; }
   .upload-intro { @apply grid min-w-0 justify-items-start gap-3; }
   .upload-workflow { @apply grid min-w-0 gap-3; }
-  .upload-status:empty { @apply hidden; }
+  .upload-status:empty { @apply -mt-3; }
+  .upload-main { @apply pt-3 pb-6 sm:py-9; }
+  .upload-main .mode-line { @apply mb-2 sm:mb-4; }
+  .upload-page { @apply grid min-w-0 items-start gap-3 sm:gap-5 lg:grid-cols-[minmax(0,.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr] lg:gap-x-9; }
+  .upload-page > .upload-intro { @apply relative isolate gap-2 overflow-hidden rounded-xl border border-line bg-paper p-3.5 sm:gap-3 sm:p-7; }
+  .upload-page > .upload-intro::before { @apply opacity-70; }
+  .upload-page h1 { font-size: clamp(2.35rem, 5vw, 4.25rem); }
+  .upload-page h1 .opportunity-accent { @apply inline-block; }
+  .upload-page .upload-workflow { @apply rounded-xl border border-line bg-paper p-3.5 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-1; }
+  .upload-guide { @apply grid min-w-0 gap-5 lg:col-start-1; }
+  .upload-steps { @apply mt-2 grid gap-2 sm:grid-cols-3; }
+  .upload-steps li { @apply flex min-w-0 items-start gap-2 rounded-lg border border-line bg-paper p-2.5 text-sm font-semibold text-ink; }
+  .upload-steps svg, .upload-before svg { @apply mt-0.5 text-accent; }
+  .upload-before { @apply grid gap-3 rounded-xl border border-line bg-tint p-4 sm:p-5; }
+  .upload-before ul { @apply grid gap-2 text-sm text-ink; }
+  .upload-before li { @apply flex min-w-0 items-start gap-2.5; }
+  .upload-form { @apply grid min-w-0 gap-3; }
+  .upload-page .upload-form { @apply gap-0; }
+  .pdf-selection-summary:empty { @apply -mt-3; }
+  .upload-page .upload-form > .notice, .upload-page .pdf-selection-summary:not(:empty) { @apply mt-3; }
+  .upload-page .pdf-selection-summary:empty { @apply mt-0; }
+  .upload-local-note { @apply border-line bg-tint font-normal text-ink; }
   .pdf-dropzone { @apply relative grid min-w-0 justify-items-start gap-2.5 rounded-lg border border-dashed border-accent/55 bg-canvas p-4; }
+  .upload-page .pdf-dropzone { @apply min-h-48 content-center justify-items-center gap-2 border-2 border-accent/60 bg-tint/65 p-3 text-center sm:min-h-64 sm:gap-2.5 sm:p-6; }
+  .pdf-dropzone:not([data-disabled="true"]):is(:hover, :focus-within) { @apply border-accent bg-tint; }
   .pdf-dropzone[data-dragging="true"] { @apply border-accent bg-tint outline-2 outline-accent; }
+  .pdf-drop-icon { @apply grid size-9 place-items-center rounded-t-xl rounded-b-md border border-accent/35 bg-paper text-accent; }
+  .pdf-drop-icon svg { @apply size-5; }
+  .upload-page .pdf-drop-icon { @apply size-10 rounded-t-3xl rounded-b-lg sm:size-14; }
+  .upload-page .pdf-drop-icon svg { @apply size-6; }
+  .pdf-drop-title { @apply font-bold; }
+  .upload-page .pdf-drop-title { @apply text-lg; }
   .pdf-file-button { @apply cursor-pointer; }
   .pdf-file-input:focus-visible + .pdf-file-button { @apply outline-2 outline-offset-4 outline-accent; }
   .pdf-file-input:disabled + .pdf-file-button { @apply cursor-not-allowed opacity-60; }
-  html.contrast .catalog-heading::before { @apply hidden; }
-  html.contrast .upload-entry, html.contrast .pdf-dropzone { @apply border-ink; }
+  .pdf-selection { @apply flex min-w-0 flex-wrap items-center gap-2.5 rounded-lg border border-accent/35 bg-positive-tint p-3 text-sm text-ink; }
+  .pdf-selection p { @apply min-w-[8ch] flex-1; }
+  .pdf-selection-check { @apply text-positive; }
+  .pdf-submit { @apply flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2; }
+  .pdf-submit-button { inline-size: min(100%, 10rem); }
+  .pdf-submit-button[aria-disabled="true"] { @apply cursor-not-allowed border-line bg-tint text-muted; }
+  .upload-page .pdf-submit-area { @apply mt-3; }
+  .upload-local-note + .pdf-submit { @apply mt-3; }
+  .upload-page .pdf-submit { @apply sticky bottom-0 z-20 border-t border-line bg-paper pt-3 lg:static; padding-block-end: max(.375rem, env(safe-area-inset-bottom)); }
+  .upload-page .pdf-submit > p { @apply min-w-[8rem] flex-1 max-sm:text-xs; }
+  html.contrast :is(.catalog-heading, .upload-page > .upload-intro)::before { @apply hidden; }
+  html.contrast :is(.upload-entry, .pdf-dropzone, .pdf-selection, .pdf-submit-button) { @apply border-ink; }
   .site-footer { @apply border-t border-line bg-paper text-sm text-muted; }
   .footer-grid { @apply grid gap-5 py-7 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:py-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,.7fr)_minmax(0,1.4fr)] lg:gap-8; }
   .footer-links { @apply flex flex-wrap gap-x-5 lg:flex-col lg:items-start lg:gap-0; }
@@ -267,6 +306,7 @@
   @keyframes preview-float { 50% { transform: translateY(calc(-1 * var(--hero-float-distance))); } }
   @keyframes route-reveal { from { opacity: .68; transform: translateY(.45rem); } to { opacity: 1; transform: translateY(0); } }
   @keyframes route-draw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes pdf-selected { from { opacity: .55; transform: scale(.8); } to { opacity: 1; transform: scale(1); } }
   .hero-copy > * { animation: arrive var(--hero-enter-duration) cubic-bezier(.2,.7,.25,1) both; }
   .hero-copy > h1 { animation-delay: var(--hero-enter-step); }
   .hero-lead { animation-delay: calc(2 * var(--hero-enter-step)); }
@@ -279,6 +319,13 @@
   .catalog-heading > .lead { animation-delay: calc(2 * var(--hero-enter-step)); }
   .catalog-heading > .actions { animation-delay: calc(3 * var(--hero-enter-step)); }
   .catalog-heading:focus-within > * { animation: none; }
+  .upload-page > * { animation: arrive var(--hero-enter-duration) cubic-bezier(.2,.7,.25,1) both; }
+  .upload-page > .upload-workflow { animation-delay: var(--hero-enter-step); }
+  .upload-page > .upload-guide { animation-delay: calc(2 * var(--hero-enter-step)); }
+  .upload-page:focus-within > * { animation: none; }
+  .pdf-selection-check { animation: pdf-selected 220ms ease-out; }
+  .pdf-drop-icon { transition: transform 160ms ease-out; }
+  .pdf-dropzone[data-dragging="true"] .pdf-drop-icon { transform: translateY(-3px); }
   .hero-result { animation: preview-float var(--hero-float-duration) ease-in-out infinite; }
   .hero-result[data-paused="true"] { animation-play-state: paused; }
   .hero-motion-control { @apply inline-flex items-center; }
@@ -296,6 +343,7 @@
   .action { transition: background-color 160ms, border-color 160ms, color 160ms, transform 160ms; }
   .action svg { transition: transform 180ms ease-out; }
   .action:active:not(:disabled) { transform: scale(.98); }
+  .pdf-submit-button[aria-disabled="true"]:active { transform: none; }
   .pill-positive { animation: arrive 210ms ease-out both; }
   .progress-track span { transition: width 380ms cubic-bezier(.2,.7,.25,1); }
   .loading-lines i { animation: skeleton 950ms ease-in-out infinite; }
