@@ -13,9 +13,12 @@ export type Procedure = Omit<Summary, 'procedure_id' | 'version'> & {
 }
 export type Session = {
   session_id: string; procedure_id: string; version: string; revision: number; current_step: string | null;
+  expires_at?: number;
   answers: Record<string, Answer>; route: Requirement[];
+  attachments?: Record<string, AttachmentReview>;
   progress: { completed: number; applicable: number; pending: number; optional: number; undetermined: number; needs_review: number; percent: number | null };
 }
+export type AttachmentReview = { expires_at: number; detected: string[]; not_detected: string[]; conflicts: string[] }
 export const pathFor = (id: string, version: string) => '/procedures/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version)
 export const sessionPath = (id: string) => '/sessions/' + encodeURIComponent(id)
 const uploadPrefix = 'postula.upload:'

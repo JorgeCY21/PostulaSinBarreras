@@ -10,9 +10,15 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
-from app.compiler import digest
+from app.attachments import (
+    ATTACHMENT_TTL_SECONDS,
+    MAX_ATTACHMENT_BYTES,
+    MAX_SESSION_ATTACHMENTS,
+    inspect_attachment,
+)
+from app.compiler import InvalidPDF, digest
 from app.domain import Closed, Key, Scalar, build_route, can_prepare
 from app.local import FIXTURES, LocalStore
 
@@ -180,8 +186,14 @@ def view(session_id, data, procedure):
         "answers": data["answers"],
         "current_step": data["current_step"],
         "revision": data["revision"],
+        "expires_at": data["expires_at"],
         "route": route,
         "progress": progress,
+        "attachments": {
+            rid: {name: value for name, value in item.items() if name != "key"}
+            for rid, item in data.get("attachments", {}).items()
+            if item["expires_at"] > time.time()
+        },
     }
 
 
@@ -373,7 +385,133 @@ def audio(session_id: str, body: Audio, authorization: Auth = None):
     return {"audio_url": store.audio(item.instruction_for_audio(), session_id)}
 
 
+def cleanup_attachment(attachment):
+    if attachment:
+        try:
+            store.delete_attachment(attachment["key"])
+        except Exception:
+            logger.warning("attachment_cleanup_pending")
+
+
+@app.put(api + "/sessions/{session_id}/requirements/{rid}/attachment")
+async def attach_requirement(
+    session_id: str,
+    rid: str,
+    request: Request,
+    revision: int = Query(ge=0),
+    consent: bool = Query(),
+    authorization: Auth = None,
+):
+    data, procedure = await run_in_threadpool(
+        editable, session_id, authorization, revision
+    )
+    route, _ = build_route(procedure, data["answers"], data["completion"])
+    item = next(
+        (
+            item
+            for item in route
+            if item["id"] == rid and item["type"] == "DOCUMENT" and can_prepare(item)
+        ),
+        None,
+    )
+    if item is None:
+        fail(
+            422,
+            "ATTACHMENT_REQUIREMENT",
+            "Solo puedes adjuntar a un requisito de documento de tu ruta.",
+        )
+    if not consent:
+        fail(400, "ATTACHMENT_CONSENT", "Confirma que autorizas la revisión del PDF.")
+    entries = data.get("attachments", {})
+    previous = entries.get(rid)
+    entries = {
+        key: entry
+        for key, entry in entries.items()
+        if entry["expires_at"] > time.time()
+    }
+    if rid not in entries and len(entries) >= MAX_SESSION_ATTACHMENTS:
+        fail(409, "ATTACHMENT_LIMIT", "Tu sesión admite hasta 10 adjuntos activos.")
+    if request.headers.get("content-type") != "application/pdf":
+        fail(415, "INVALID_PDF", "Selecciona un archivo PDF.")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_ATTACHMENT_BYTES:
+            fail(413, "PDF_TOO_LARGE", "El PDF debe pesar como máximo 2 MB.")
+        body.extend(chunk)
+    pdf = bytes(body)
+    try:
+        report = await run_in_threadpool(
+            inspect_attachment,
+            pdf,
+            item["required_fields"]
+            if item["verification_status"] == "TEXT_MATCHED"
+            else [],
+        )
+    except InvalidPDF as error:
+        fail(422, "ATTACHMENT_PDF", str(error))
+
+    attachment = {
+        "key": f"private-attachments/{session_id}/{uuid4()}.pdf",
+        "expires_at": min(
+            data["expires_at"], int(time.time()) + ATTACHMENT_TTL_SECONDS
+        ),
+        **report,
+    }
+    await run_in_threadpool(
+        store.put_attachment, attachment["key"], pdf, attachment["expires_at"]
+    )
+    entries[rid] = attachment
+    data["attachments"] = entries
+    try:
+        result = await run_in_threadpool(commit, session_id, data, revision, procedure)
+    except HTTPException as error:
+        if error.status_code == 409:
+            await run_in_threadpool(cleanup_attachment, attachment)
+        raise
+    await run_in_threadpool(cleanup_attachment, previous)
+    return result
+
+
+@app.get(api + "/sessions/{session_id}/requirements/{rid}/attachment")
+def download_attachment(session_id: str, rid: str, authorization: Auth = None):
+    data = get_session(session_id, authorization)
+    attachment = data.get("attachments", {}).get(rid)
+    if not attachment or attachment["expires_at"] <= time.time():
+        fail(404, "ATTACHMENT_NOT_FOUND", "El adjunto no está disponible.")
+    pdf = store.get_attachment(attachment["key"])
+    if pdf is None:
+        fail(404, "ATTACHMENT_NOT_FOUND", "El adjunto no está disponible.")
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": 'attachment; filename="documento-adjunto.pdf"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@app.delete(api + "/sessions/{session_id}/requirements/{rid}/attachment")
+def remove_attachment(
+    session_id: str,
+    rid: str,
+    revision: int = Query(ge=0),
+    authorization: Auth = None,
+):
+    data, procedure = editable(session_id, authorization, revision)
+    previous = data.get("attachments", {}).pop(rid, None)
+    if previous is None:
+        return view(session_id, data, procedure)
+    result = commit(session_id, data, revision, procedure)
+    cleanup_attachment(previous)
+    return result
+
+
 @app.delete(api + "/sessions/{session_id}", status_code=204)
 def delete(session_id: str, authorization: Auth = None):
     get_session(session_id, authorization)
-    store.delete(session_id)
+    removed = store.delete(session_id)
+    if removed:
+        for attachment in removed.get("attachments", {}).values():
+            cleanup_attachment(attachment)

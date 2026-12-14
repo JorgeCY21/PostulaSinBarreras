@@ -2,12 +2,92 @@
 
 import argparse
 import json
+import re
+import sys
 import time
 from pathlib import Path
 from uuid import uuid4
 
 import boto3
 from botocore.exceptions import ClientError
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+
+from app.compiler import MAX_BYTES, compile_procedure, extract_pages
+from app.ocr import recover_scanned_pages
+
+
+def publish_revision(args, aws, procedures, s3, bucket, original):
+    match = re.fullmatch(r"v([1-9][0-9]{0,8})", args.version)
+    previous = re.fullmatch(r"v([1-9][0-9]{0,8})", original["version"])
+    if not match or not previous or int(match[1]) <= int(previous[1]):
+        raise ValueError("Usa una versión numérica superior, por ejemplo v2.")
+
+    key = {"procedure_id": original["procedure_id"], "version": args.version}
+    if procedures.get_item(Key=key, ConsistentRead=True).get("Item"):
+        raise ValueError("Esa versión ya existe. Elige una versión nueva.")
+
+    revision_id = str(uuid4())
+    source_key = original["source_key"]
+    if args.pdf:
+        with args.pdf.open("rb") as source:
+            data = source.read(MAX_BYTES + 1)
+        pages = extract_pages(data)
+    else:
+        with s3.get_object(Bucket=bucket, Key=source_key)["Body"] as source:
+            data = source.read(MAX_BYTES + 1)
+        pages = extract_pages(
+            data,
+            recover_pages=lambda native: recover_scanned_pages(
+                aws.client("textract"), bucket, source_key, revision_id, native
+            ),
+        )
+    raw = json.loads(args.procedure.read_text(encoding="utf-8-sig"))
+    if isinstance(raw, dict) and isinstance(raw.get("requirements"), list):
+        for requirement in raw["requirements"]:
+            if (
+                isinstance(requirement, dict)
+                and requirement.get("verification_status") == "TEXT_MATCHED"
+            ):
+                requirement["verification_status"] = "UNREVIEWED"
+    reviewed = compile_procedure(pages, json.dumps(raw, ensure_ascii=False))
+    if not any(
+        item.verification_status == "TEXT_MATCHED" for item in reviewed.requirements
+    ):
+        raise ValueError(
+            "La revisión debe tener al menos un requisito con cita contrastada."
+        )
+    if len(reviewed.dates) != len(raw["dates"]):
+        raise ValueError("Corrige las citas de las fechas antes de publicar.")
+
+    if args.pdf:
+        source_key = f"sources/{revision_id}.pdf"
+        s3.put_object(
+            Bucket=bucket, Key=source_key, Body=data, ContentType="application/pdf"
+        )
+    json_key = f"procedures/{key['procedure_id']}/{key['version']}/{revision_id}.json"
+    s3.put_object(
+        Bucket=bucket,
+        Key=json_key,
+        Body=reviewed.model_dump_json(exclude_unset=True).encode(),
+        ContentType="application/json",
+    )
+    procedures.put_item(
+        Item={
+            **key,
+            "status": "REVIEWED",
+            "publication": "PUBLIC",
+            "source_key": source_key,
+            "json_key": json_key,
+            "title": reviewed.title,
+            "institution": reviewed.institution,
+            "description": reviewed.description,
+            "created_at": int(time.time()),
+            "schema_version": reviewed.schema_version,
+        },
+        ConditionExpression="attribute_not_exists(procedure_id)",
+    )
+    print("Publicado:", key["procedure_id"], key["version"])
 
 
 def main():
@@ -22,6 +102,12 @@ def main():
     publish = commands.add_parser("publish")
     publish.add_argument("job_id")
     publish.add_argument("--review-complete", action="store_true", required=True)
+    revise = commands.add_parser("revise")
+    revise.add_argument("job_id")
+    revise.add_argument("version")
+    revise.add_argument("procedure", type=Path)
+    revise.add_argument("--pdf", type=Path)
+    revise.add_argument("--review-complete", action="store_true", required=True)
     args = parser.parse_args()
     aws = boto3.Session(profile_name=args.profile, region_name=args.region)
     stack = aws.client("cloudformation").describe_stacks(StackName=args.stack)[
@@ -93,6 +179,15 @@ def main():
             "Body"
         ] as body:
             print(body.read().decode("utf-8"))
+        return
+    if args.action == "revise":
+        original = procedures.get_item(Key=key, ConsistentRead=True).get("Item")
+        if not original:
+            parser.error("No se encontró el procedimiento de origen.")
+        try:
+            publish_revision(args, aws, procedures, s3, config["BucketName"], original)
+        except ValueError as error:
+            parser.error(str(error))
         return
     procedures.update_item(
         Key=key,

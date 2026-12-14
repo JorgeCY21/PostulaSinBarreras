@@ -37,3 +37,13 @@ python scripts/ingest_operator.py --profile postula --region REGIÓN --stack STA
 ```
 
 Contrasta título, institución, citas, condiciones y fechas con el PDF antes de publicar. Si detectas un error, deja el artefacto fuera del catálogo. Comprueba que el trabajo llega a READY y que la segunda carga idéntica indica cache_hit. Registra en CloudWatch las llamadas efectivas a Bedrock. Desde un navegador externo verifica el catálogo, los perfiles, la persistencia, el PDF y el MP3 real de Polly.
+
+### Publicar correcciones en una versión nueva
+
+Guarda el JSON del comando `review`, corrige la extracción y contrástala con las bases. Desde la raíz del repositorio, publica una versión numérica nueva con la CLI del operador:
+
+```powershell
+python scripts/ingest_operator.py --profile postula --region us-east-2 --stack postulasinbarreras-demo revise JOB_ID v2 procedimiento-corregido.json --review-complete
+```
+
+La CLI valida el esquema y vuelve a contrastar las citas con el PDF de origen. Usa `--pdf bases-actualizadas.pdf` si corresponde una edición digital nueva de las bases. El procedimiento original y sus sesiones conservan su versión. La nueva versión aparece en el catálogo una vez publicada. El rol de IAM del operador necesita lectura y escritura de los objetos del procedimiento, lectura de los trabajos y escritura en la tabla de procedimientos. Para revisar las bases escaneadas de origen, también necesita acceso a Textract.

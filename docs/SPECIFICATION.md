@@ -18,7 +18,8 @@ Una casilla marcada indica que la capacidad está implementada en el alcance des
 - [x] **Asistente, avance y plazos (RF-028–032, RF-034, RF-041–045).** Guías, navegación, preparación manual, resumen, historial y fechas respaldadas o marcadas para revisión.
 - [x] **Lectura y presentación (RF-048–050, RF-052).** Audio de Polly, texto grande, alto contraste e instrucciones en lenguaje sencillo.
 - [x] **Trazabilidad (RF-056–061).** Página, cita y bases originales cuando corresponden. Los requisitos sin cita contrastada conservan el aviso de revisión y pueden marcarse como preparados.
-- [ ] **Validación de accesibilidad (RF-051, RF-053).** Recorrer el flujo completo con teclado y lector de pantalla, y comprobar los estados anunciados, el foco, el zoom y la vista móvil.
+- [x] **Navegación con teclado (RF-051).** En el navegador local se recorrió el catálogo, el perfil, la guía y el resumen con teclado. Se verificó el foco al entrar a la guía y el avance después de marcar un requisito.
+- [ ] **Validación con lector de pantalla (RF-053).** Los controles y el avance se comprobaron en el árbol de accesibilidad. Falta verificar los anuncios con un lector de pantalla de escritorio y completar las pruebas de zoom y móvil.
 
 **Regla de avance adoptada:** el denominador cuenta los requisitos obligatorios que aplican o requieren revisar las bases, con exclusión de los informativos. Los requisitos por determinar quedan fuera del cálculo. Marcar un requisito como preparado mantiene visible cualquier aviso de revisión. Esta regla actualiza el criterio original de RF-042 y RN-004.
 
@@ -29,9 +30,12 @@ Una casilla marcada indica que la capacidad está implementada en el alcance des
 - [x] **Editar y recalcular el perfil (RF-019–020).** La ruta se recalcula al guardar las respuestas.
 - [x] **Dependencias (RF-025).** El motor ordena los requisitos por dependencias declaradas y valida el grafo.
 - [x] **Velocidad del audio (RF-055).** El reproductor de audio de la plataforma permite ajustar la velocidad.
-- [ ] **Revisión editorial y versionado (RF-005, RF-015).** La CLI permite revisar y publicar. Quedan pendientes la edición de la extracción y la validación de un flujo completo para publicar versiones corregidas.
-- [ ] **Adjuntos personales (RF-035–040).** Pendiente. El aviso específico de revisión preliminar aplica cuando se habilite esa función.
-- [ ] **Explicación adicional, exportación, recordatorios y entrada por voz (RF-033, RF-046–047, RF-054).** Backlog.
+- [x] **Revisión editorial y versionado (RF-005, RF-015).** La CLI del operador admite un JSON corregido, contrasta sus citas y publica una versión nueva. La versión anterior conserva su PDF y sus sesiones. La publicación de una corrección queda pendiente de probar con un rol IAM en AWS.
+- [x] **Adjuntos personales (RF-035-040).** Un PDF privado con texto seleccionable por requisito, con consentimiento, revisión de etiquetas, avisos de campos por comprobar y valores inconsistentes, reemplazo, descarga y borrado. La guía identifica la revisión como preliminar. En AWS se verificaron la carga en S3, la denegación con un token inválido, la integridad de la descarga y el borrado desde la sesión.
+- [x] **Explicación adicional (RF-033).** Cada guía permite desplegar la cita y su página o consultar el aviso cuando la fuente aún requiere revisión.
+- [x] **Exportación (RF-046).** El resumen se descarga como texto con estados y páginas. Excluye respuestas del perfil, identificadores y credenciales.
+- [x] **Recordatorios (RF-047).** El usuario puede activar un aviso dentro de la app o descargar un recordatorio de calendario para un cierre futuro con fecha inequívoca y fuente. El aviso de la app aparece en el navegador donde se activó. Fuera de la app, el calendario emite el aviso después de importar el archivo.
+- [x] **Entrada por voz (RF-054).** El formulario admite dictado opcional en navegadores con reconocimiento de voz, con el campo de respuesta disponible para revisar o cambiar el resultado. Queda pendiente una prueba con micrófono en un navegador compatible.
 
 ## 0. Instrucciones de ejecución para Work
 

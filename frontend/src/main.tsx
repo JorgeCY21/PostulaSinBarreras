@@ -12,6 +12,9 @@ import { Source } from './DocumentSource'
 import { GuidedRouteView, GuidedStepView, RouteStatus } from './GuidedViews'
 import { UploadPdf } from './UploadPdf'
 import { MyApplications } from './MyApplications'
+import { applicationSummary, calendarDeadline, deadlineReminder, downloadText } from './applicationExport'
+import { VoiceAnswer } from './VoiceAnswer'
+import { DueReminders, forgetReminder, ReminderOptIn } from './ApplicationReminder'
 import { applicationQuery, forgetApplication, saveApplication, savedApplications } from './savedApplications'
 import studentPhoto from './assets/postulante.webp'
 import './style.css'
@@ -113,6 +116,7 @@ function Shell() {
       </nav>
       <AccessibilityTools {...preferences} label="Preferencias de accesibilidad" />
     </div></header>
+    <DueReminders />
     <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : location.pathname === '/convocatorias' ? 'site-frame catalog-main' : isUpload ? 'site-frame upload-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
       {!isHome && localNotice}
       <Routes>
@@ -359,6 +363,7 @@ function Profile({ procedure, session, submit }: { procedure: Procedure; session
         </select> :
         <input id={`profile-question-${question.id}`} type={question.type === 'integer' ? 'number' : 'text'} step={question.type === 'integer' ? 1 : undefined} maxLength={120}
           {...form.register(`answers.${question.id}`, { setValueAs: (value: string) => value === '' ? null : question.type === 'integer' ? Number(value) : value })} />}
+      <VoiceAnswer question={question} onAnswer={answer => form.setValue(`answers.${question.id}`, answer === null ? '' : answer, { shouldDirty: true, shouldValidate: true })} />
       {form.formState.errors.answers?.[question.id] && <p role="alert" className="text-sm font-semibold text-danger">Revisa el formato de tu respuesta.</p>}
     </div>)}
     <button className="action primary" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Guardando…' : 'Ver mi ruta'}{form.formState.isSubmitting ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <ArrowRight aria-hidden />}</button>
@@ -388,7 +393,7 @@ function Guided() {
   if (!token) return <section className="panel"><h1>Postulación no disponible</h1><Link className="action" to="/convocatorias">Elegir convocatoria <ArrowRight aria-hidden /></Link></section>
   if (query.isError || procedure.isError) return <ErrorBox error={query.error || procedure.error} retry={() => { void query.refetch(); if (procPath) void procedure.refetch() }} />
   if (!session || !procedure.data) return <Loading>Recuperando tu postulación…</Loading>
-  const steps = session.route.filter(item => item.applicability !== 'NOT_APPLICABLE')
+  const steps = session.route.filter(item => item.applicability !== 'NOT_APPLICABLE' || session.attachments?.[item.id])
   const item = steps.find(step => step.id === rid)
   const stepIndex = steps.findIndex(step => step.id === rid)
   async function change(path: string, method: string, body: Record<string, unknown>, next?: string) {
@@ -410,7 +415,7 @@ function Guided() {
     setBusy(true)
     try {
       await api(sessionPath(id), 'DELETE', undefined, token)
-      forgetApplication(id); queryClient.removeQueries({ queryKey: key }); navigate('/mis-postulaciones')
+      forgetApplication(id); forgetReminder(id); queryClient.removeQueries({ queryKey: key }); navigate('/mis-postulaciones')
     } catch (err) { setError(err) }
     finally { setBusy(false) }
   }
@@ -420,6 +425,8 @@ function Guided() {
   if (screen === 'ruta') return <GuidedRouteView procedure={procedure.data} session={session} path={procPath} root={root} busy={busy} go={go} error={feedback} />
   if (screen !== 'resumen') return <Navigate to={root + '/ruta'} replace />
   const progress = session.progress
+  const overview = procedure.data
+  const reminderDate = calendarDeadline(overview)
   const metrics = [
     ['Pendientes', progress.pending], ['Por determinar', progress.undetermined],
     ['Por revisar', progress.needs_review], ['Opcionales', progress.optional],
@@ -439,7 +446,7 @@ function Guided() {
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent"><FileText aria-hidden className="size-4" /></span>
               <div className="min-w-0 space-y-1"><p className="font-bold wrap-anywhere">{step.title}</p><RouteStatus item={step} /></div>
             </div>
-            {step.applicability !== 'NOT_APPLICABLE' && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Ver guía de ' + step.title}>Ver guía <ArrowRight aria-hidden /></button>}
+            {(step.applicability !== 'NOT_APPLICABLE' || session.attachments?.[step.id]) && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Ver guía de ' + step.title}>Ver guía <ArrowRight aria-hidden /></button>}
           </li>)}
         </ul>
       </div>
@@ -458,9 +465,13 @@ function Guided() {
       </div>
     </div>
     <div className="actions">
+      <button type="button" className="action" onClick={() => downloadText('resumen-postulacion.txt', applicationSummary(overview, session), 'text/plain;charset=utf-8')}>Descargar resumen</button>
+      {reminderDate && <button type="button" className="action" aria-describedby="recordatorio-ayuda" onClick={() => downloadText('recordatorio-postulacion.ics', deadlineReminder(overview.title, reminderDate, crypto.randomUUID()), 'text/calendar;charset=utf-8')}>Añadir recordatorio al calendario</button>}
       <Link className="action" to={root + '/perfil'}><SlidersHorizontal aria-hidden /> Editar respuestas</Link>
       <Link className="action" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><button className="action destructive sm:ml-auto" disabled={busy} onClick={() => void remove()}>Eliminar sesión</button>
     </div>
+    {reminderDate && <p id="recordatorio-ayuda" className="text-sm text-muted">Importa el archivo en tu calendario para recibir un aviso el día anterior al cierre.</p>}
+    {reminderDate && session.expires_at && <ReminderOptIn key={id + reminderDate} id={id} title={overview.title} date={reminderDate} expiresAt={session.expires_at} />}
     {feedback}
   </section>
 }

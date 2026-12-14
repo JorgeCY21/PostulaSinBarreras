@@ -14,8 +14,11 @@
 - [x] **Guía paso a paso.** Cada requisito tiene instrucciones y acceso a las bases. El audio de la plataforma tiene control de velocidad.
 - [x] **Avance y resumen.** Se pueden marcar requisitos como preparados y deshacer la marca. El avance incluye los requisitos obligatorios que requieren revisar las bases y mantiene el aviso de revisión.
 - [x] **Mis postulaciones.** Se pueden retomar varias rutas en el mismo navegador. Los PDF analizados quedan disponibles aunque todavía no se haya iniciado una postulación.
+- [x] **Mejoras de la guía publicadas.** La demo incluye explicación adicional con la cita, descarga del resumen, recordatorio de calendario para cierres confirmados y dictado opcional en navegadores compatibles.
+- [x] **Adjuntos privados y avisos de cierre publicados.** Se probó en AWS la carga de un PDF ficticio, la denegación a un token inválido, la descarga con el mismo contenido y el borrado desde la sesión. El aviso dentro de la app requiere activación y una fecha de cierre confirmada.
 - [x] **Accesibilidad implementada.** La interfaz incluye texto grande, alto contraste, controles con foco visible y mensajes de estado.
-- [ ] **Comprobación final de accesibilidad.** Recorrer el flujo completo con teclado y comprobar móvil, zoom y lector de pantalla.
+- [x] **Flujo local con teclado.** Se recorrió Beca Horizonte desde el catálogo hasta el resumen y se comprobó que el avance y la preferencia de recordatorio se conservaron.
+- [ ] **Comprobación final de accesibilidad.** Completar las pruebas de móvil, zoom y lectura con un lector de pantalla real.
 
 ## AWS y evidencias
 
@@ -23,15 +26,15 @@
 - [x] **Bedrock y Polly en AWS.** Beca Horizonte fue procesada y publicada. Se verificaron rutas distintas por perfil, el PDF firmado, un MP3 de Polly y una actualización del avance con una sesión de prueba.
 - [x] **Caché por ingesta de operador.** Una segunda carga idéntica devolvió `cache_hit=true` y el mismo procedimiento. Las cargas públicas independientes tienen una clave por trabajo privado.
 - [x] **OCR integrado.** Textract recupera texto en páginas sin texto seleccionable. Existe una prueba local de reconstrucción por página con respuestas simuladas.
-- [ ] **OCR con un escaneado real en la demo.** Verificar de punta a punta que aparezcan requisitos útiles y que sus citas correspondan a las páginas originales.
+- [ ] **OCR con un escaneado en la demo.** La carga de un PDF ficticio compuesto por una imagen fue aceptada, pero la prueba no recibió un resultado final dentro del tiempo de espera. Falta comprobar el análisis y las citas de punta a punta.
 - [ ] **Mediciones comparativas.** Registrar latencias, llamadas a Bedrock y resultados de una tarea con y sin la guía si se presentarán cifras de impacto u optimización.
 
 ## Ingeniería y entrega
 
 - [x] **Repositorio reproducible.** README actualizado, lockfile del frontend, variables de ejemplo, plantilla AWS SAM, contrato OpenAPI y documentación de despliegue.
-- [x] **Pruebas locales.** En esta revisión pasaron 10 pruebas del backend, 5 del frontend y la verificación de tipos. La compilación del frontend pasó durante la preparación del despliegue.
+- [x] **Pruebas locales.** Pasaron 12 pruebas del backend, 8 del frontend, la verificación de tipos y la compilación. La CLI de revisión se comprobó con S3 y DynamoDB simulados para validar la publicación de una versión nueva y el rechazo de duplicados.
 - [x] **Corrección del lint de CI.** Se incorporó la configuración de Ruff y se corrigieron los avisos detectados desde la raíz del repositorio.
 - [ ] **Confirmar GitHub Actions en la revisión final.** Revisar el resultado del workflow remoto y comprobar que el repositorio y el README abran sin sesión.
 - [ ] **Grabar, compartir y entregar el video final.** Las bases piden un video por equipo, con un máximo de cinco minutos. El detalle está en el [checklist de entrega](CHECKLIST_ENTREGA.md).
 
-La prueba de adjuntos personales, la exportación de resúmenes y los recordatorios quedan en el backlog del producto.
+El envío de recordatorios en segundo plano queda en el backlog del producto.

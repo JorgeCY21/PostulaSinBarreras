@@ -9,7 +9,7 @@ from pypdf import PdfReader
 from app.domain import Procedure
 
 MAX_BYTES = 10 * 1024 * 1024
-PROMPT_VERSION = "7"
+PROMPT_VERSION = "8"
 EXTRACTOR_VERSION = "pypdf-textract-1"
 
 

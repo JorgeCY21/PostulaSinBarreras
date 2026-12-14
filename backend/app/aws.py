@@ -171,7 +171,32 @@ class AwsStore:
         return True
 
     def delete(self, session_id):
-        self.sessions.delete_item(Key={"session_id": session_id})
+        item = self.sessions.delete_item(
+            Key={"session_id": session_id}, ReturnValues="ALL_OLD"
+        ).get("Attributes")
+        return json.loads(item["body"]) if item else None
+
+    def put_attachment(self, key, pdf, expires_at):
+        self.s3.put_object(
+            Bucket=self.bucket,
+            Key=key,
+            Body=pdf,
+            ContentType="application/pdf",
+            Metadata={"expires-at": str(expires_at)},
+        )
+
+    def get_attachment(self, key):
+        try:
+            response = self.s3.get_object(Bucket=self.bucket, Key=key)
+        except ClientError as error:
+            if error.response["Error"]["Code"] in {"404", "NoSuchKey"}:
+                return None
+            raise
+        with closing(response["Body"]) as body:
+            return body.read()
+
+    def delete_attachment(self, key):
+        self.s3.delete_object(Bucket=self.bucket, Key=key)
 
     def audio(self, instruction, session_id):
         from app.main import fail

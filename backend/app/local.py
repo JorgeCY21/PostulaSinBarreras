@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -20,6 +21,9 @@ class LocalStore:
         connection = sqlite3.connect(self.path)
         connection.execute(
             "CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, revision INTEGER, body TEXT)"
+        )
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS attachments (key TEXT PRIMARY KEY, pdf BLOB, expires_at INTEGER)"
         )
         return closing(connection)
 
@@ -72,4 +76,30 @@ class LocalStore:
 
     def delete(self, session_id):
         with self.connect() as db, db:
-            db.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+            row = db.execute(
+                "DELETE FROM sessions WHERE id = ? RETURNING body", (session_id,)
+            ).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def put_attachment(self, key, pdf, expires_at):
+        with self.connect() as db, db:
+            db.execute(
+                "DELETE FROM attachments WHERE expires_at <= ?", (int(time.time()),)
+            )
+            db.execute(
+                "INSERT INTO attachments VALUES (?, ?, ?)", (key, pdf, expires_at)
+            )
+
+    def get_attachment(self, key):
+        with self.connect() as db, db:
+            db.execute(
+                "DELETE FROM attachments WHERE expires_at <= ?", (int(time.time()),)
+            )
+            row = db.execute(
+                "SELECT pdf FROM attachments WHERE key = ?", (key,)
+            ).fetchone()
+        return row[0] if row else None
+
+    def delete_attachment(self, key):
+        with self.connect() as db, db:
+            db.execute("DELETE FROM attachments WHERE key = ?", (key,))

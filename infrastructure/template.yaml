@@ -91,6 +91,9 @@ Resources:
                 - !Sub '${Documents.Arn}/audio/*'
                 - !Sub '${Documents.Arn}/private-sources/*'
             - Effect: Allow
+              Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+              Resource: !Sub '${Documents.Arn}/private-attachments/*'
+            - Effect: Allow
               Action: polly:SynthesizeSpeech
               Resource: '*'
       Events:
@@ -185,6 +188,7 @@ Resources:
           - {Id: ExpireAudio, Prefix: audio/, ExpirationInDays: 30, Status: Enabled}
           - {Id: ExpireVisitorPdfs, Prefix: private-sources/, ExpirationInDays: 7, Status: Enabled}
           - {Id: ExpireVisitorProcedures, Prefix: private-procedures/, ExpirationInDays: 7, Status: Enabled}
+          - {Id: ExpirePrivateAttachments, Prefix: private-attachments/, ExpirationInDays: 7, Status: Enabled}
   DocumentsPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:

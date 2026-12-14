@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, CircleAlert, CircleH
 import { closingDate, type Condition, type Procedure, type Requirement, type Session } from './api'
 import { Source } from './DocumentSource'
 import { InstructionAudio } from './InstructionAudio'
+import { RequirementAttachment } from './RequirementAttachment'
 
 const statuses = {
   APPLICABLE: { Icon: Clock, label: 'Pendiente', tone: '' },
@@ -103,7 +104,7 @@ export function GuidedRouteView({ procedure, session, path, root, busy, go, erro
           <div className="section-title"><ListChecks aria-hidden /><h2 id="ruta-requisitos">Requisitos</h2></div>
           <ol className="route-timeline" role="list">
             {session.route.map((item, index) => {
-              const hasGuide = item.applicability !== 'NOT_APPLICABLE'
+              const hasGuide = item.applicability !== 'NOT_APPLICABLE' || Boolean(session.attachments?.[item.id])
               const hasSource = item.verification_status === 'TEXT_MATCHED' && item.sources.length > 0
               return <li key={item.id} className="route-step" aria-current={current?.id === item.id ? 'step' : undefined}>
                 <span className="route-number" aria-hidden>{index + 1}</span>
@@ -176,9 +177,20 @@ export function GuidedStepView({ item, session, procedure, index, steps, id, tok
           {!!item.steps?.length && <ol className="guided-instructions-list" role="list">
             {item.steps.map((instruction, n) => <li key={n}><span aria-hidden>{n + 1}</span><p>{instruction}</p></li>)}
           </ol>}
+          <details className="border-t border-line pt-3">
+            <summary className="cursor-pointer font-semibold text-accent">Explícame este requisito</summary>
+            {verified ? <div className="mt-2 space-y-2">
+              <p>Compara lo que estás preparando con el texto de las bases. Revisa si el fragmento indica a quién aplica o qué documento debes presentar.</p>
+              <ul className="space-y-2">
+                {item.sources.map(({ page, excerpt }) => <li key={page + excerpt}><blockquote className="border-s-2 border-accent/40 ps-3">«{excerpt}» <cite className="text-sm not-italic">(PDF, pág. {page})</cite></blockquote></li>)}
+              </ul>
+            </div> : <p className="mt-2">Confirma este requisito en las bases originales. La guía aún no tiene una cita verificada para ampliar la explicación.</p>}
+          </details>
         </div>
         <ProfilePrompt item={item} session={session} procedure={procedure} root={root} />
         <InstructionAudio id={id} token={token} item={item} />
+        {item.type === 'DOCUMENT' && (canPrepare || session.attachments?.[item.id]) &&
+          <RequirementAttachment session={session} requirementId={item.id} token={token} canAttach={canPrepare} />}
       </section>
       <aside className="card guided-panel guided-source" aria-labelledby="fuente-original">
         <div className="section-title"><FileText aria-hidden /><h2 id="fuente-original">Fuente original</h2></div>

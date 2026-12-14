@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app import attachments
 from app.compiler import InvalidPDF, cache_key, compile_procedure, extract_pages
 from app.local import FIXTURES
 from app.main import app, store
@@ -293,3 +294,63 @@ def test_cycle_is_rejected():
     data["requirements"][1]["dependencies"] = ["REQ-001"]
     with pytest.raises(ValidationError):
         compile_procedure(["test"], json.dumps(data))
+
+
+def test_attachment_review_reports_only_labels(monkeypatch):
+    monkeypatch.setattr(
+        attachments,
+        "extract_pages",
+        lambda _: ["Matrícula: 2026-A\nMatrícula: 2026-B\nNombre: Texto de prueba"],
+    )
+    assert attachments.inspect_attachment(b"", ["Matrícula", "Fecha", "Nombre"]) == {
+        "detected": ["Matrícula", "Nombre"],
+        "not_detected": ["Fecha"],
+        "conflicts": ["Matrícula"],
+    }
+
+
+def test_attachment_consent_private_access_replacement_and_session_cleanup(client):
+    base, auth, _ = start(client)
+    _, other_auth, _ = start(client)
+    path = base + "/requirements/REQ-001/attachment"
+    document = (FIXTURES / "bases-horizonte.pdf").read_bytes()
+    upload = {**auth, "Content-Type": "application/pdf"}
+
+    assert (
+        client.put(
+            path + "?revision=0&consent=false", headers=upload, content=document
+        ).status_code
+        == 400
+    )
+    first = client.put(
+        path + "?revision=0&consent=true", headers=upload, content=document
+    )
+    assert first.status_code == 200
+    assert "key" not in first.json()["attachments"]["REQ-001"]
+    assert client.get(path, headers=other_auth).status_code == 404
+    download = client.get(path, headers=auth)
+    assert download.content == document
+    assert download.headers["cache-control"] == "no-store"
+    assert (
+        client.put(
+            path + "?revision=0&consent=true", headers=upload, content=document
+        ).status_code
+        == 409
+    )
+
+    second = client.put(
+        path + "?revision=1&consent=true", headers=upload, content=document
+    )
+    assert second.status_code == 200
+    assert client.delete(path + "?revision=2", headers=auth).json()["attachments"] == {}
+    assert client.get(path, headers=auth).status_code == 404
+    assert (
+        client.put(
+            path + "?revision=3&consent=true", headers=upload, content=document
+        ).status_code
+        == 200
+    )
+    assert client.delete(base, headers=auth).status_code == 204
+    assert client.get(path, headers=auth).status_code == 404
+    with store.connect() as db:
+        assert db.execute("SELECT COUNT(*) FROM attachments").fetchone()[0] == 0
