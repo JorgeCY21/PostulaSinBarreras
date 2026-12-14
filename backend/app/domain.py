@@ -89,12 +89,18 @@ class Deadline(Closed):
     sources: list[Source] = Field(min_length=1, max_length=8)
 
 
+class DocumentLink(Closed):
+    url: Annotated[str, Field(max_length=2048)]
+    page: Annotated[int, Field(ge=1, le=30)]
+
+
 class Procedure(Closed):
     schema_version: Literal["1.0"]
     title: Text
     institution: Text | None
     description: Text | None = None
     official_url: None = None
+    document_links: list[DocumentLink] | None = Field(default=None, max_length=50)
     questions: list[Question] = Field(max_length=25)
     requirements: list[Requirement] = Field(min_length=1, max_length=60)
     dates: list[Deadline] = Field(max_length=20)

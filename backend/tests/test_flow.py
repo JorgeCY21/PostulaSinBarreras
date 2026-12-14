@@ -1,9 +1,19 @@
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from pypdf import PdfWriter
+from pypdf.annotations import Link
 
 from app import attachments
-from app.compiler import InvalidPDF, cache_key, compile_procedure, extract_pages
+from app.compiler import (
+    InvalidPDF,
+    cache_key,
+    compile_procedure,
+    extract_document_links,
+    extract_pages,
+)
 from app.local import FIXTURES
 from app.main import app, store
 
@@ -34,6 +44,37 @@ def private_status(session, requirement):
     return next(
         item["applicability"] for item in session["route"] if item["id"] == requirement
     )
+
+
+def test_source_links_read_pdf_annotations_and_support_existing_procedures(
+    client, monkeypatch
+):
+    pdf = PdfWriter()
+    pdf.add_blank_page(width=200, height=200)
+    for url in (
+        "https://admision.example.org/portal-postulante",
+        "javascript:alert(1)",
+        "https://trusted.example.org@other.example.org/",
+        "http://127.0.0.1/admin",
+    ):
+        pdf.add_annotation(0, Link(rect=(0, 0, 20, 20), url=url))
+    data = BytesIO()
+    pdf.write(data)
+    original = data.getvalue()
+
+    monkeypatch.setattr(store, "source_pdf", lambda *args, **kwargs: original)
+    response = client.get(PROC + "/source-links")
+    assert response.status_code == 200
+    assert response.json() == {
+        "links": [
+            {"url": "https://admision.example.org/portal-postulante", "page": 1},
+        ]
+    }
+    links = extract_document_links(
+        original, ["Consulta (www.example.org/certificado)."]
+    )
+    assert links[-1].url == "https://www.example.org/certificado"
+    assert links[-1].page == 1
 
 
 def test_preparation_counts_requirements_with_unverified_sources(client, monkeypatch):

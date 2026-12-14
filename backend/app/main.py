@@ -18,7 +18,7 @@ from app.attachments import (
     MAX_SESSION_ATTACHMENTS,
     inspect_attachment,
 )
-from app.compiler import InvalidPDF, digest
+from app.compiler import InvalidPDF, digest, extract_document_links
 from app.domain import Closed, Key, Scalar, build_route, can_prepare
 from app.local import FIXTURES, LocalStore
 
@@ -270,7 +270,7 @@ def upload_status(authorization: Auth = None):
 def details(procedure_id: str, version: str, authorization: Auth = None):
     job = authorized_upload(authorization) if authorization else None
     procedure, status = lookup(procedure_id, version, job)
-    return {**procedure.model_dump(exclude_unset=False), "status": status}
+    return {**procedure.model_dump(exclude={"document_links"}), "status": status}
 
 
 @app.get(api + "/procedures/{procedure_id}/versions/{version}/source")
@@ -284,6 +284,23 @@ def source(procedure_id: str, version: str, authorization: Auth = None):
     ):
         return {"url": store.signed(job["source_key"])}
     return {"url": store.source(procedure_id, version)}
+
+
+@app.get(api + "/procedures/{procedure_id}/versions/{version}/source-links")
+def source_links(procedure_id: str, version: str, authorization: Auth = None):
+    job = authorized_upload(authorization) if authorization else None
+    procedure, _ = lookup(procedure_id, version, job)
+    links = procedure.document_links
+    if links is None:
+        private = bool(
+            job
+            and job["status"] == "READY"
+            and (job["procedure_id"], job["version"]) == (procedure_id, version)
+        )
+        links = extract_document_links(
+            store.source_pdf(procedure_id, version, private=private)
+        )
+    return {"links": links}
 
 
 if not cloud:

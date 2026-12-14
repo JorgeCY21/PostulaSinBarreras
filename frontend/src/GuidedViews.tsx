@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, FileText, Info, ListChecks, MinusCircle, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { closingDate, type Condition, type Procedure, type Requirement, type Session } from './api'
 import { Source } from './DocumentSource'
+import { BasesLinks, WhereToGetDocument } from './DocumentGuidance'
 import { InstructionAudio } from './InstructionAudio'
 import { RequirementAttachment } from './RequirementAttachment'
 
@@ -188,6 +189,8 @@ export function GuidedStepView({ item, session, procedure, index, steps, id, tok
           </details>
         </div>
         <ProfilePrompt item={item} session={session} procedure={procedure} root={root} />
+        {item.type === 'DOCUMENT' && <WhereToGetDocument item={item} />}
+        <BasesLinks path={path} pages={item.sources.map(source => source.page)} />
         <InstructionAudio id={id} token={token} item={item} />
         {item.type === 'DOCUMENT' && (canPrepare || session.attachments?.[item.id]) &&
           <RequirementAttachment session={session} requirementId={item.id} token={token} canAttach={canPrepare} />}

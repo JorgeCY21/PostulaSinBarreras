@@ -10,6 +10,8 @@ La API local usa /api/v1. FastAPI sirve documentación interactiva en /docs y el
 
 El catálogo público solo expone procedimientos publicados en AWS. Cada procedimiento se consulta por ID y versión. Para una cita usa el endpoint source y añade el fragmento de página al PDF. El audio acepta exclusivamente el ID de un requisito del procedimiento asociado a la sesión. El modo local indica indisponibilidad de Polly.
 
+`GET /api/v1/procedures/{procedure_id}/versions/{version}/source-links` devuelve enlaces web incluidos en el texto o en anotaciones del PDF, con el número de página. Para las bases privadas se exige el mismo token de carga que para abrir la fuente. La API no visita las direcciones del PDF.
+
 La ingestión de operador se gestiona con la CLI IAM de [despliegue](DEPLOYMENT.md).
 
 ## Adjuntos privados de una sesión

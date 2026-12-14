@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { api, ApiError, closingDate, pathFor, sessionPath, uploadAccess, type Answer, type Procedure, type Session } from './api'
 import { Catalog } from './Catalog'
 import { Source } from './DocumentSource'
+import { BasesLinks } from './DocumentGuidance'
 import { GuidedRouteView, GuidedStepView, RouteStatus } from './GuidedViews'
 import { UploadPdf } from './UploadPdf'
 import { MyApplications } from './MyApplications'
@@ -323,6 +324,7 @@ function Details() {
         <p className="eyebrow">{item.institution || 'Institución por confirmar'}</p>
         <h1>{item.title}</h1>
         {item.description && <p className="lead">{item.description}</p>}
+        <BasesLinks path={path} />
         <p className="notice"><CircleAlert aria-hidden />{item.status === 'REVIEWED' ? 'Procedimiento revisado.' : 'Orientación generada a partir de las bases. Contrasta las instrucciones antes de postular.'}</p>
         {item.warnings.map(warning => <p className="notice" key={warning}><CircleAlert aria-hidden />{warning}</p>)}
         <div className="actions border-t border-line pt-5">

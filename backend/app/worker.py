@@ -14,6 +14,7 @@ from app.compiler import (
     InvalidPDF,
     cache_key,
     compile_procedure,
+    extract_document_links,
     extract_pages,
 )
 from app.ocr import recover_scanned_pages
@@ -252,6 +253,7 @@ def handler(event, context):
             procedure = extract_with_bedrock(
                 boto3.client("bedrock-runtime"), model, max_tokens, pages
             )
+            procedure.document_links = extract_document_links(data, pages)
             procedure_id, version = (
                 ("proc-" + job_id if private else "proc-" + key[:40]),
                 "v1",

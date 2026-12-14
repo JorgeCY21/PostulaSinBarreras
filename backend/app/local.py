@@ -53,6 +53,9 @@ class LocalStore:
     def source(self, procedure_id, version):
         return f"/api/v1/procedures/{procedure_id}/versions/{version}/source/file"
 
+    def source_pdf(self, procedure_id, version, private=False):
+        return (FIXTURES / "bases-horizonte.pdf").read_bytes()
+
     def get(self, session_id):
         with self.connect() as db:
             row = db.execute(

@@ -13,7 +13,12 @@ from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
-from app.compiler import MAX_BYTES, compile_procedure, extract_pages
+from app.compiler import (
+    MAX_BYTES,
+    compile_procedure,
+    extract_document_links,
+    extract_pages,
+)
 from app.ocr import recover_scanned_pages
 
 
@@ -43,6 +48,8 @@ def publish_revision(args, aws, procedures, s3, bucket, original):
             ),
         )
     raw = json.loads(args.procedure.read_text(encoding="utf-8-sig"))
+    if isinstance(raw, dict):
+        raw.pop("document_links", None)
     if isinstance(raw, dict) and isinstance(raw.get("requirements"), list):
         for requirement in raw["requirements"]:
             if (
@@ -51,6 +58,7 @@ def publish_revision(args, aws, procedures, s3, bucket, original):
             ):
                 requirement["verification_status"] = "UNREVIEWED"
     reviewed = compile_procedure(pages, json.dumps(raw, ensure_ascii=False))
+    reviewed.document_links = extract_document_links(data, pages)
     if not any(
         item.verification_status == "TEXT_MATCHED" for item in reviewed.requirements
     ):

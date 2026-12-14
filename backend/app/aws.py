@@ -85,6 +85,15 @@ class AwsStore:
     def source(self, procedure_id, version):
         return self.signed(self.metadata(procedure_id, version)["source_key"])
 
+    def source_pdf(self, procedure_id, version, private=False):
+        from app.compiler import MAX_BYTES
+
+        item = self.metadata(procedure_id, version, private=private)
+        with closing(
+            self.s3.get_object(Bucket=self.bucket, Key=item["source_key"])["Body"]
+        ) as body:
+            return body.read(MAX_BYTES + 1)
+
     def upload_job(self, job_id):
         return self.jobs.get_item(Key={"job_id": job_id}, ConsistentRead=True).get(
             "Item"

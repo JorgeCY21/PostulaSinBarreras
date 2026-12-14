@@ -12,6 +12,7 @@
 - [x] **Análisis con evidencia.** El backend extrae texto por página, valida la salida de Bedrock y contrasta las citas. Los requisitos con evidencia pendiente conservan el aviso para revisar las bases.
 - [x] **Perfil y ruta personalizada.** Beca Horizonte genera rutas distintas para una persona matriculada y una egresada. Cambiar el perfil recalcula los requisitos mediante reglas.
 - [x] **Guía paso a paso.** Cada requisito tiene instrucciones y acceso a las bases. El audio de la plataforma tiene control de velocidad.
+- [x] **Accesos y trámites documentales.** El repositorio extrae enlaces escritos y enlaces clicables de las bases con su página original. Cada requisito documental muestra orientación para conseguirlo. Hay accesos oficiales para trámites reconocidos y alternativas de búsqueda cuando faltan datos. Pendiente de publicación.
 - [x] **Avance y resumen.** Se pueden marcar requisitos como preparados y deshacer la marca. El avance incluye los requisitos obligatorios que requieren revisar las bases y mantiene el aviso de revisión.
 - [x] **Mis postulaciones.** Se pueden retomar varias rutas en el mismo navegador. Los PDF analizados quedan disponibles aunque todavía no se haya iniciado una postulación.
 - [x] **Mejoras de la guía publicadas.** La demo incluye explicación adicional con la cita, descarga del resumen, recordatorio de calendario para cierres confirmados y dictado opcional en navegadores compatibles.
