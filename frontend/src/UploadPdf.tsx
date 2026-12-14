@@ -1,12 +1,10 @@
 import { useId, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BookOpen, CheckCircle2, CircleAlert, Clock, FileUp, Info, ListChecks, LockKeyhole, ScanText } from 'lucide-react'
-import { api, ApiError, pathFor } from './api'
+import { api, ApiError, saveAnalyzedPdf } from './api'
+import { pendingPdfKey, usePdfAnalysis } from './usePdfAnalysis'
 
-const pendingKey = 'postula.pending-upload'
 const maxPdfBytes = 2 * 1024 * 1024
-const pollInterval = 3000
 const guideSteps = [
   { Icon: FileUp, label: 'Sube el PDF' },
   { Icon: ScanText, label: 'Lo analizamos' },
@@ -18,13 +16,6 @@ const beforeUpload = [
   { Icon: ScanText, label: 'El análisis usa inteligencia artificial (IA).' },
   { Icon: Clock, label: 'El acceso a la carga vence en siete días.' },
 ]
-type Job = {
-  status: 'PENDING' | 'PROCESSING' | 'READY' | 'FAILED'
-  procedure_id?: string
-  version?: string
-  safe_error?: string
-}
-
 function validatePdf(file?: File) {
   if (!file) return ''
   if (!file.name.toLowerCase().endsWith('.pdf')) return 'Este archivo no es un PDF. Elige un archivo .pdf.'
@@ -43,32 +34,26 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
   const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File>()
-  const [token, setToken] = useState(() => localStorage.getItem(pendingKey) ?? '')
+  const [token, setToken] = useState(() => localStorage.getItem(pendingPdfKey) ?? '')
+  const [submittedHere, setSubmittedHere] = useState(false)
   const [fileError, setFileError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dragging, setDragging] = useState(false)
-  const job = useQuery({
-    queryKey: ['public-upload', token.split('.')[0]],
-    queryFn: () => api<Job>('/public-uploads/current', 'GET', undefined, token),
-    enabled: Boolean(token),
-    refetchInterval: query => {
-      const current = query.state.data?.status
-      return query.state.error || current === 'READY' || current === 'FAILED' ? false : pollInterval
-    },
-  })
+  const { job, analyzed, analyzedPath } = usePdfAnalysis(token)
   const result = job.data
-  const ready = result?.status === 'READY' && result.procedure_id && result.version ? { id: result.procedure_id, version: result.version } : null
+  const ready = submittedHere ? analyzed : null
   const active = Boolean(token) && !job.error && result?.status !== 'READY' && result?.status !== 'FAILED'
   const failed = !job.error && result?.status === 'FAILED'
   const disabled = busy || active
-  const cannotSubmit = !file || Boolean(fileError) || disabled
+  const cannotSubmit = Boolean(ready) || !file || Boolean(fileError) || disabled
   const submitLabel = busy ? 'Subiendo…' : active ? result?.status === 'PROCESSING' ? 'Analizando…' : result?.status === 'PENDING' ? 'En cola…' : 'Consultando…'
     : failed || submitError ? 'Reintentar análisis' : 'Analizar PDF'
-  const submitHint = busy ? 'Espera a que termine la carga.' : active ? 'Puedes volver a esta página para consultar el avance.'
+  const submitHint = busy || active ? ''
     : fileError ? 'Elige un PDF válido para continuar.' : !file ? 'Elige un PDF para continuar.' : ''
 
   function selectFile(next?: File) {
+    setSubmittedHere(false)
     setSubmitError('')
     setFileError(validatePdf(next))
     setFile(next)
@@ -84,8 +69,7 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
     setDragging(false)
     if (disabled) return
     if (event.dataTransfer.files.length > 1) {
-      setFile(undefined)
-      setSubmitError('')
+      selectFile()
       setFileError('Selecciona un solo PDF por análisis.')
       return
     }
@@ -99,8 +83,9 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
     setSubmitError('')
     try {
       const response = await api<{ token: string }>('/public-uploads', 'POST', file)
-      localStorage.setItem(pendingKey, response.token)
+      localStorage.setItem(pendingPdfKey, response.token)
       setToken(response.token)
+      setSubmittedHere(true)
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'No pudimos subir el PDF. Comprueba tu conexión e inténtalo de nuevo.')
     } finally {
@@ -155,28 +140,29 @@ export function UploadPdf({ embedded = false, localMode = false }: { embedded?: 
         {fileError && <p className="notice notice-error" id={`${inputId}-error`} role="alert"><CircleAlert aria-hidden />{fileError}</p>}
         <div className="pdf-submit-area">
           {!embedded && localNotice}
-          <div className="pdf-submit">
+          {!ready && <div className="pdf-submit">
             <button className="action primary pdf-submit-button" type="submit" aria-disabled={cannotSubmit} aria-describedby={submitHint ? `${inputId}-submit-help` : undefined}>{submitLabel}</button>
             {submitHint && <p id={`${inputId}-submit-help`} className="text-sm text-muted">{submitHint}</p>}
-          </div>
+          </div>}
         </div>
       </form>
       {submitError && <p className="notice notice-error" role="alert"><CircleAlert aria-hidden />{submitError}</p>}
       <div className="upload-status" role="status" aria-atomic="true">
         {(busy || active || ready) && <p className="notice">
           {ready && !busy ? <CheckCircle2 aria-hidden /> : result?.status === 'PROCESSING' && !busy ? <ListChecks aria-hidden /> : <Clock aria-hidden />}
-          <span>{busy ? 'Subiendo el PDF…' : ready ? 'Listo. Ya puedes consultar la orientación.' : result?.status === 'PROCESSING' ? 'Procesando. Estamos identificando los requisitos y sus fuentes.' : result?.status === 'PENDING' ? 'Pendiente. El PDF está en cola y puedes volver aquí para revisar el avance.' : 'Consultando el estado del análisis…'}</span>
+          <span>{busy ? 'Subiendo el PDF. Espera un momento en esta página.' : ready ? 'El análisis está listo.' : 'Espera en esta página mientras analizamos tu PDF.'}</span>
         </p>}
       </div>
       {job.error && <div className="space-y-2">
         <p className="notice notice-error" role="alert"><CircleAlert aria-hidden />No pudimos consultar el estado del PDF.</p>
         <button className="action" type="button" disabled={job.isFetching} onClick={() => void job.refetch()}>Intentar de nuevo</button>
       </div>}
-      {!busy && (failed || (!job.error && result?.status === 'READY' && !ready)) && <p className="notice notice-error" role="alert"><CircleAlert aria-hidden /><span>{result?.safe_error || 'No pudimos obtener la orientación de este PDF.'}{!file && ' Selecciona un PDF para intentarlo de nuevo.'}</span></p>}
+      {!busy && (failed || (!job.error && result?.status === 'READY' && !analyzed)) && <p className="notice notice-error" role="alert"><CircleAlert aria-hidden /><span>{result?.safe_error || 'No pudimos obtener la orientación de este PDF.'}{!file && ' Selecciona un PDF para intentarlo de nuevo.'}</span></p>}
       {ready && !busy && <Link className="action primary justify-self-start" to={`/convocatorias/${encodeURIComponent(ready.id)}/${encodeURIComponent(ready.version)}`}
-        onClick={() => localStorage.setItem('postula.upload:' + pathFor(ready.id, ready.version), token)}>
+        onClick={() => saveAnalyzedPdf(analyzedPath, token)}>
         Ver mi orientación <ArrowRight aria-hidden />
       </Link>}
+      {analyzed && !submittedHere && !file && <p className="notice"><CheckCircle2 aria-hidden />El PDF anterior ya está en <Link to="/mis-postulaciones" className="underline">Mis postulaciones</Link>.</p>}
     </div>
     {!embedded && <div className="upload-guide">
       <section aria-labelledby={`${inputId}-steps`}>

@@ -35,6 +35,32 @@ def private_status(session, requirement):
     )
 
 
+def test_preparation_counts_requirements_with_unverified_sources(client, monkeypatch):
+    procedure, status = store.procedure("beca-horizonte", "v1")
+    procedure.requirements[0].verification_status = "NEEDS_REVIEW"
+    monkeypatch.setattr(store, "procedure", lambda *args: (procedure, status))
+    base, headers, session = start(client)
+
+    assert private_status(session, "REQ-001") == "NEEDS_REVIEW"
+    assert session["progress"]["pending"] == 1
+    response = client.patch(
+        base + "/requirements/REQ-001",
+        headers=headers,
+        json={"revision": 0, "status": "COMPLETED"},
+    )
+    assert response.status_code == 200
+    assert response.json()["progress"]["completed"] == 1
+    assert response.json()["progress"]["needs_review"] == 1
+
+    response = client.patch(
+        base + "/requirements/REQ-001",
+        headers=headers,
+        json={"revision": 1, "status": "PENDING"},
+    )
+    assert response.status_code == 200
+    assert response.json()["progress"]["pending"] == 1
+
+
 def test_visitor_upload_is_private(client, monkeypatch):
     import time
 

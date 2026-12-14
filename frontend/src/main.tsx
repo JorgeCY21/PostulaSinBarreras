@@ -6,17 +6,18 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays,
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError, pathFor, sessionPath, uploadAccess, type Answer, type Procedure, type Session } from './api'
+import { api, ApiError, closingDate, pathFor, sessionPath, uploadAccess, type Answer, type Procedure, type Session } from './api'
 import { Catalog } from './Catalog'
 import { Source } from './DocumentSource'
 import { GuidedRouteView, GuidedStepView, RouteStatus } from './GuidedViews'
 import { UploadPdf } from './UploadPdf'
+import { MyApplications } from './MyApplications'
+import { applicationQuery, forgetApplication, saveApplication, savedApplications } from './savedApplications'
 import studentPhoto from './assets/postulante.webp'
 import './style.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 const Privacy = lazy(() => import('./Privacy'))
-const accessKey = 'postula.session'
 const answerSchema = z.object({ answers: z.record(z.string(), z.union([z.string(), z.number().int(), z.boolean(), z.null()])) })
 const heroExample = {
   title: 'Beca Excelencia 2026',
@@ -42,9 +43,6 @@ const exampleStatuses = {
   pending: { label: 'Pendiente', icon: Clock, style: '' },
 }
 
-function access(): { id: string; token: string } | null {
-  try { return JSON.parse(localStorage.getItem(accessKey) || 'null') } catch { return null }
-}
 function errorText(error: unknown) { return error instanceof Error ? error.message : 'Intenta nuevamente.' }
 function ErrorBox({ error, retry }: { error: unknown; retry?: () => void }) {
   return <div role="alert" className="notice notice-error flex-wrap"><CircleAlert aria-hidden /><p className="min-w-0 flex-1 wrap-anywhere">{errorText(error)}</p>{retry && <button className="action" onClick={retry}>Reintentar</button>}</div>
@@ -109,8 +107,9 @@ function Shell() {
     <a className="skip" href="#contenido">Saltar al contenido</a>
     <header className="site-header" ref={header}><div className="site-frame bar">
       <Brand />
-      <nav aria-label="Navegación principal">
+      <nav className="flex flex-wrap items-center gap-x-4" aria-label="Navegación principal">
         <NavLink className="nav-link" to="/convocatorias">Convocatorias</NavLink>
+        <NavLink className="nav-link" to="/mis-postulaciones">Mis postulaciones</NavLink>
       </nav>
       <AccessibilityTools {...preferences} label="Preferencias de accesibilidad" />
     </div></header>
@@ -118,12 +117,13 @@ function Shell() {
       {!isHome && localNotice}
       <Routes>
         <Route path="/" element={<Home localNotice={localNotice} />} />
-        <Route path="/convocatorias" element={<Catalog sessionAccess={access()} localMode={health.data?.mode === 'local'} />} />
+        <Route path="/convocatorias" element={<Catalog applications={savedApplications()} localMode={health.data?.mode === 'local'} />} />
+        <Route path="/mis-postulaciones" element={<MyApplications />} />
         <Route path="/subir-pdf" element={<UploadPdf localMode={health.data?.mode === 'local'} />} />
         <Route path="/convocatorias/:id/:version" element={<Details />} />
         <Route path="/postulacion/:id/:screen" element={<Guided />} />
         <Route path="/postulacion/:id/paso/:rid" element={<Guided />} />
-        <Route path="/privacidad" element={<Suspense fallback={<Loading>Cargando información de privacidad…</Loading>}><Privacy savedSessionId={access()?.id} /></Suspense>} />
+        <Route path="/privacidad" element={<Suspense fallback={<Loading>Cargando información de privacidad…</Loading>}><Privacy hasSavedApplications={savedApplications().length > 0} /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>
@@ -148,7 +148,7 @@ function Shell() {
   </>
 }
 function Home({ localNotice }: { localNotice: ReactNode }) {
-  const stored = access()
+  const hasApplications = savedApplications().length > 0
   const [pausePreview, setPausePreview] = useState(false)
   const { title, daysLeft, complete, total, documents } = heroExample
 
@@ -164,7 +164,7 @@ function Home({ localNotice }: { localNotice: ReactNode }) {
             <div className="actions">
               <Link className="action primary" to="/convocatorias">Explorar convocatorias <ArrowUpRight aria-hidden /></Link>
               <Link className="action hero-upload" to="/subir-pdf" aria-describedby="valor-pdf"><FileText aria-hidden /> Subir un PDF</Link>
-              {stored && <Link className="action" to={'/postulacion/' + stored.id + '/ruta'}>Retomar mi postulación <ArrowRight aria-hidden /></Link>}
+              {hasApplications && <Link className="action" to="/mis-postulaciones">Mis postulaciones <ArrowRight aria-hidden /></Link>}
             </div>
             <p id="valor-pdf" className="text-sm text-ink">Sube las bases y te las explicamos en minutos.</p>
           </div>
@@ -282,21 +282,29 @@ function Details() {
   const query = useQuery({ queryKey: [path], queryFn: () => api<Procedure>(path, 'GET', undefined, uploadAccess(path)) })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>()
-  async function start() {
+  const queryClient = useQueryClient()
+  const entries = savedApplications()
+  const saved = entries.find(entry => entry.path === path) ?? entries.find(entry => !entry.path)
+  const savedQuery = useQuery({
+    queryKey: ['session', saved?.id],
+    queryFn: () => applicationQuery(saved!).queryFn(),
+    enabled: Boolean(saved),
+  })
+  const matching = savedQuery.data?.procedure_id === id && savedQuery.data.version === version
+  const expired = savedQuery.error instanceof ApiError && savedQuery.error.status === 404
+  async function start(procedure: Procedure) {
     setBusy(true); setError(undefined)
     try {
-      const previous = access()
       const session = await api<Session & { token: string }>('/sessions', 'POST', { procedure_id: id, version }, uploadAccess(path))
-      if (previous?.id && previous.token) {
-        try { await api(sessionPath(previous.id), 'DELETE', undefined, previous.token) }
-        catch (err) {
-          if (!(err instanceof ApiError && err.status === 404)) {
-            await api(sessionPath(session.session_id), 'DELETE', undefined, session.token).catch(() => undefined)
-            throw err
-          }
-        }
+      try {
+        saveApplication({ id: session.session_id, token: session.token, path, title: procedure.title, deadline: closingDate(procedure)?.literal, savedAt: Date.now() })
+      } catch (err) {
+        await api(sessionPath(session.session_id), 'DELETE', undefined, session.token).catch(() => undefined)
+        throw err
       }
-      localStorage.setItem(accessKey, JSON.stringify({ id: session.session_id, token: session.token }))
+      if (saved && expired) forgetApplication(saved.id)
+      const { token, ...sessionData } = session
+      queryClient.setQueryData(['session', session.session_id], sessionData)
       navigate('/postulacion/' + session.session_id + '/perfil')
     } catch (err) { setError(err) }
     finally { setBusy(false) }
@@ -314,10 +322,12 @@ function Details() {
         <p className="notice"><CircleAlert aria-hidden />{item.status === 'REVIEWED' ? 'Procedimiento revisado.' : 'Orientación generada a partir de las bases. Contrasta las instrucciones antes de postular.'}</p>
         {item.warnings.map(warning => <p className="notice" key={warning}><CircleAlert aria-hidden />{warning}</p>)}
         <div className="actions border-t border-line pt-5">
-          <button className="action primary" disabled={busy} onClick={() => {
-            if (!access() || window.confirm('Si comienzas otra postulación, se eliminará la sesión guardada en este navegador. ¿Continuar?')) void start()
-          }}>{busy ? 'Abriendo…' : 'Iniciar postulación'}{busy ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <ArrowRight aria-hidden />}</button>
-          {access() && <Link className="action" to={'/postulacion/' + access()!.id + '/ruta'}>Continuar sesión guardada</Link>}
+          {savedQuery.isError && !expired ? <ErrorBox error={savedQuery.error} retry={() => void savedQuery.refetch()} />
+            : matching && !expired ? <Link className="action primary" to={'/postulacion/' + savedQuery.data!.session_id + '/ruta'}>Continuar postulación <ArrowRight aria-hidden /></Link>
+            : <button className="action primary" disabled={busy || (!!saved && savedQuery.isPending)} onClick={() => void start(item)}>
+              {busy ? 'Abriendo…' : saved && savedQuery.isPending ? 'Consultando tu avance…' : 'Iniciar postulación'}
+              {busy ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <ArrowRight aria-hidden />}
+            </button>}
         </div>
         {error != null && <ErrorBox error={error} />}
       </section>
@@ -358,8 +368,8 @@ function Guided() {
   const { id = '', screen, rid } = useParams()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const saved = access()
-  const token = saved?.id === id ? saved.token : ''
+  const saved = savedApplications().find(entry => entry.id === id)
+  const token = saved?.token ?? ''
   const key = ['session', id]
   const query = useQuery({ queryKey: key, queryFn: () => api<Session>(sessionPath(id), 'GET', undefined, token), enabled: Boolean(token) })
   const session = query.data
@@ -369,6 +379,12 @@ function Guided() {
   const [busy, setBusy] = useState(false)
   const root = '/postulacion/' + id
   useEffect(() => setError(undefined), [screen, rid])
+  useEffect(() => {
+    if (!saved || saved.path || !procPath || !procedure.data) return
+    try {
+      saveApplication({ ...saved, path: procPath, title: procedure.data.title, deadline: closingDate(procedure.data)?.literal })
+    } catch { /* The previous session remains readable if storage is full. */ }
+  }, [saved, procPath, procedure.data])
   if (!token) return <section className="panel"><h1>Postulación no disponible</h1><Link className="action" to="/convocatorias">Elegir convocatoria <ArrowRight aria-hidden /></Link></section>
   if (query.isError || procedure.isError) return <ErrorBox error={query.error || procedure.error} retry={() => { void query.refetch(); if (procPath) void procedure.refetch() }} />
   if (!session || !procedure.data) return <Loading>Recuperando tu postulación…</Loading>
@@ -394,7 +410,7 @@ function Guided() {
     setBusy(true)
     try {
       await api(sessionPath(id), 'DELETE', undefined, token)
-      localStorage.removeItem(accessKey); queryClient.removeQueries({ queryKey: key }); navigate('/')
+      forgetApplication(id); queryClient.removeQueries({ queryKey: key }); navigate('/mis-postulaciones')
     } catch (err) { setError(err) }
     finally { setBusy(false) }
   }

@@ -12,7 +12,15 @@ const statuses = {
   NEEDS_REVIEW: { Icon: CircleAlert, label: 'Requiere revisar las bases', tone: 'pill-caution' },
 }
 
+function canPrepareRequirement(item: Requirement) {
+  return (item.applicability === 'APPLICABLE' || item.applicability === 'NEEDS_REVIEW') && item.type !== 'INFORMATION'
+}
+
 export function RouteStatus({ item }: { item: Requirement }) {
+  if (item.applicability === 'NEEDS_REVIEW' && item.completion === 'COMPLETED') return <>
+    <span className="pill pill-positive"><CheckCircle2 aria-hidden />Preparado</span>
+    <span className="pill pill-caution"><CircleAlert aria-hidden />Requiere revisar las bases</span>
+  </>
   const { Icon, label, tone } = item.applicability === 'APPLICABLE' && item.completion === 'COMPLETED'
     ? { Icon: CheckCircle2, label: 'Completado', tone: 'pill-positive' }
     : item.applicability === 'APPLICABLE' && item.type === 'INFORMATION'
@@ -54,10 +62,14 @@ export function GuidedRouteView({ procedure, session, path, root, busy, go, erro
   procedure: Procedure; session: Session; path: string; root: string; busy: boolean; go: (step: string) => Promise<boolean>; error: ReactNode
 }) {
   const { progress } = session
-  const next = session.route.find(item => item.applicability === 'APPLICABLE' && item.type !== 'INFORMATION' && item.completion !== 'COMPLETED')
+  const next = session.route.find(item => canPrepareRequirement(item) && item.mandatory && item.completion !== 'COMPLETED')
   const current = session.route.find(item => item.id === session.current_step && item.applicability !== 'NOT_APPLICABLE')
   const deadline = closingDate(procedure)
-  const metrics = [[progress.pending, 'pendientes'], [progress.needs_review, 'requieren revisar las bases'], [progress.optional, 'opcionales']] as const
+  const metrics = [
+    [progress.pending, progress.pending === 1 ? 'pendiente' : 'pendientes'],
+    [progress.needs_review, progress.needs_review === 1 ? 'requiere revisar las bases' : 'requieren revisar las bases'],
+    [progress.optional, progress.optional === 1 ? 'opcional' : 'opcionales'],
+  ] as const
 
   return <section className="guided-page space-y-5">
     <GuidedHeading context={procedure.title}>Mi ruta de <em className="opportunity-accent">postulación</em></GuidedHeading>
@@ -66,7 +78,7 @@ export function GuidedRouteView({ procedure, session, path, root, busy, go, erro
         <section className="card advance-panel guided-panel" aria-labelledby="ruta-avance">
           <div className="section-title"><CheckCircle2 aria-hidden /><h2 id="ruta-avance">Tu avance</h2></div>
           <div className="space-y-3" aria-live="polite">
-            {progress.percent === null ? <p className="text-sm text-ink">Aún no hay requisitos obligatorios confirmados para tu perfil.</p> : <>
+            {progress.percent === null ? <p className="text-sm text-ink">Aún no hay requisitos obligatorios para registrar en tu avance.</p> : <>
               <label className="flex flex-wrap items-center justify-between gap-2 text-sm" htmlFor="ruta-progreso"><span>{progress.completed} de {progress.applicable} requisitos preparados</span><strong className="text-xl tabular-nums">{progress.percent}%</strong></label>
               <progress className="hero-progress guided-progress" id="ruta-progreso" value={progress.percent} max={100} />
               {progress.percent === 0 && next && <p className="text-sm">Cuando estés listo, puedes empezar por «{next.title}».</p>}
@@ -91,7 +103,7 @@ export function GuidedRouteView({ procedure, session, path, root, busy, go, erro
           <div className="section-title"><ListChecks aria-hidden /><h2 id="ruta-requisitos">Requisitos</h2></div>
           <ol className="route-timeline" role="list">
             {session.route.map((item, index) => {
-              const hasGuide = item.applicability !== 'NOT_APPLICABLE' && item.id !== next?.id
+              const hasGuide = item.applicability !== 'NOT_APPLICABLE'
               const hasSource = item.verification_status === 'TEXT_MATCHED' && item.sources.length > 0
               return <li key={item.id} className="route-step" aria-current={current?.id === item.id ? 'step' : undefined}>
                 <span className="route-number" aria-hidden>{index + 1}</span>
@@ -130,7 +142,7 @@ export function GuidedStepView({ item, session, procedure, index, steps, id, tok
   const heading = useRef<HTMLHeadingElement>(null)
   const verified = item.verification_status === 'TEXT_MATCHED' && item.sources.length > 0
   const prepared = item.completion === 'COMPLETED'
-  const canPrepare = item.applicability === 'APPLICABLE' && item.type !== 'INFORMATION'
+  const canPrepare = canPrepareRequirement(item)
   const position = `Paso ${index + 1} de ${steps.length}`
   const previous = steps[index - 1]
   const next = steps[index + 1]
@@ -175,7 +187,9 @@ export function GuidedStepView({ item, session, procedure, index, steps, id, tok
         <Source path={path} references={verified ? item.sources : []} />
       </aside>
       <div className="guided-completion space-y-2">
-        {canPrepare && <p className="text-sm font-medium text-ink">Tu marca registra lo que preparaste. La institución revisará tu postulación.</p>}
+        {canPrepare && <p className="text-sm font-medium text-ink">{item.applicability === 'NEEDS_REVIEW'
+          ? 'Confirma este requisito en las bases oficiales. Puedes marcar lo que ya preparaste.'
+          : 'Tu marca registra lo que preparaste. La institución revisará tu postulación.'}</p>}
         <p className="text-sm font-semibold text-accent-strong" role="status">{confirmation}</p>
         {error}
       </div>

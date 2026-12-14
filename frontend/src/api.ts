@@ -18,7 +18,14 @@ export type Session = {
 }
 export const pathFor = (id: string, version: string) => '/procedures/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version)
 export const sessionPath = (id: string) => '/sessions/' + encodeURIComponent(id)
-export const uploadAccess = (path: string) => localStorage.getItem('postula.upload:' + path) ?? undefined
+const uploadPrefix = 'postula.upload:'
+export const uploadAccess = (path: string) => localStorage.getItem(uploadPrefix + path) ?? undefined
+export const saveAnalyzedPdf = (path: string, token: string) => localStorage.setItem(uploadPrefix + path, token)
+export const forgetAnalyzedPdf = (path: string) => localStorage.removeItem(uploadPrefix + path)
+export function analyzedPdfPaths() {
+  return Object.keys(localStorage).filter(key => key.startsWith(uploadPrefix + '/procedures/'))
+    .map(key => key.slice(uploadPrefix.length)).reverse()
+}
 
 export function closingDate(detail?: Procedure) {
   return detail?.dates.find(({ label }) => /(?:cierre|fecha l[ií]mite|[úu]ltimo d[ií]a).*(?:postul|inscri|solicitud)/i.test(label))

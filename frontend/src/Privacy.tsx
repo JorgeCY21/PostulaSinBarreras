@@ -9,7 +9,7 @@ const summary = [
   { Icon: LockKeyhole, title: 'Tú controlas tu sesión', text: 'Puedes eliminarla desde el resumen de tu postulación.' },
 ]
 
-export default function Privacy({ savedSessionId }: { savedSessionId?: string }) {
+export default function Privacy({ hasSavedApplications }: { hasSavedApplications: boolean }) {
   const sections = [
     { Icon: ListChecks, id: 'datos-guardados', title: 'Lo que guardamos', text: 'Guardamos tus respuestas del perfil, el paso actual y el avance para que puedas retomar tu ruta. Este navegador conserva un identificador de acceso que te permite volver a tu sesión.' },
     { Icon: FileWarning, id: 'datos-personales', title: 'Lo que no te pedimos', text: 'Para usar la guía, evita ingresar datos personales. Si subes un PDF, usa las bases públicas de la convocatoria y deja fuera tu DNI, expedientes y otros documentos personales.' },
@@ -42,7 +42,7 @@ export default function Privacy({ savedSessionId }: { savedSessionId?: string })
         {sections.map(({ Icon, id, title, text }) => <section className="card privacy-detail" key={id} aria-labelledby={id}>
           <div className="section-title"><Icon aria-hidden /><h3 id={id} className="text-base font-bold sm:text-lg">{title}</h3></div>
           <p className="max-w-[56ch] text-sm text-muted sm:text-base">{text}</p>
-          {id === 'eliminar-sesion' && savedSessionId && <Link className="action" to={`/postulacion/${encodeURIComponent(savedSessionId)}/resumen`}>Ir al resumen de mi sesión <ArrowRight aria-hidden /></Link>}
+          {id === 'eliminar-sesion' && hasSavedApplications && <Link className="action" to="/mis-postulaciones">Ir a mis postulaciones <ArrowRight aria-hidden /></Link>}
         </section>)}
       </div>
     </section>

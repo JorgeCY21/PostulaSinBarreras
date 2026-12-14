@@ -93,14 +93,16 @@ export function InstructionAudio({ id, token, item }: { id: string; token: strin
 
   return <div className="guided-audio">
     <button type="button" className="action" onClick={() => void togglePlayback()} aria-disabled={state === 'loading'}><labels.Icon aria-hidden />{labels.text}</button>
-    {audio && <div className="space-y-2">
+    {audio && <div className="w-full min-w-0 space-y-2">
       <p className="text-sm font-semibold">Audio de la plataforma</p>
-      <audio ref={nativeAudio} className="w-full" controls preload="none" src={audio} aria-label="Instrucción en audio"
+      <div className="flex flex-wrap items-center gap-3">
+        <audio ref={nativeAudio} className="w-full min-w-0 flex-[1_1_13rem]" controls preload="none" src={audio} aria-label="Instrucción en audio"
         onPlaying={() => setState('playing')}
         onWaiting={() => setState(previous => previous === 'error' ? previous : 'loading')}
         onPause={event => { if (!event.currentTarget.ended) setState(previous => previous === 'error' || previous === 'ready' ? previous : 'paused') }}
         onEnded={() => setState('ended')} onError={() => setState('error')} />
-      <div className="flex flex-wrap items-center gap-2"><label className="text-sm font-semibold" htmlFor={rateId}>Velocidad</label><select id={rateId} className="min-h-11 rounded-lg border border-line bg-paper px-2 text-sm" defaultValue="1" onChange={event => { if (nativeAudio.current) nativeAudio.current.playbackRate = Number(event.target.value) }}><option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select></div>
+        <div className="ms-auto flex shrink-0 items-center gap-2"><label className="text-sm font-semibold" htmlFor={rateId}>Velocidad</label><select id={rateId} className="min-h-11 rounded-lg border border-line bg-paper px-2 text-sm" defaultValue="1" onChange={event => { if (nativeAudio.current) nativeAudio.current.playbackRate = Number(event.target.value) }}><option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option></select></div>
+      </div>
     </div>}
     {browserVoice && <p className="text-sm font-semibold">Lectura del navegador · modo local</p>}
     {usingBrowserVoice && <button type="button" className="action" onClick={stopBrowserVoice}><Square aria-hidden /> Detener lectura</button>}

@@ -173,6 +173,12 @@ def evaluate(node, questions, answers):
     )
 
 
+def can_prepare(item):
+    return item["applicability"] in {"APPLICABLE", "NEEDS_REVIEW"} and (
+        item["type"] != "INFORMATION"
+    )
+
+
 def build_route(procedure, answers, completion):
     questions = {question.id: question for question in procedure.questions}
     items = []
@@ -193,11 +199,7 @@ def build_route(procedure, answers, completion):
             }
         )
     applicable = [item for item in items if item["applicability"] == "APPLICABLE"]
-    required = [
-        item
-        for item in applicable
-        if item["mandatory"] and item["type"] != "INFORMATION"
-    ]
+    required = [item for item in items if item["mandatory"] and can_prepare(item)]
     completed = sum(item["completion"] == "COMPLETED" for item in required)
     undetermined = sum(item["applicability"] == "UNDETERMINED" for item in items)
     needs_review = sum(item["applicability"] == "NEEDS_REVIEW" for item in items)

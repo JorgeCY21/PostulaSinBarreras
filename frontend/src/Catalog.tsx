@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, FileText, GraduationCap, ListChecks, Search } from 'lucide-react'
-import { api, closingDate, pathFor, sessionPath, type Procedure, type Session, type Summary } from './api'
+import { api, closingDate, pathFor, type Procedure, type Session, type Summary } from './api'
+import { applicationQuery, type SavedApplication } from './savedApplications'
 import { UploadPdf } from './UploadPdf'
 
 const FILTER_THRESHOLD = 6
@@ -78,7 +79,7 @@ function Opportunity({ item, detail, loadingDetail, session }: {
   </article>
 }
 
-export function Catalog({ sessionAccess, localMode }: { sessionAccess: { id: string; token: string } | null; localMode: boolean }) {
+export function Catalog({ applications, localMode }: { applications: SavedApplication[]; localMode: boolean }) {
   const [cursor, setCursor] = useState<string>()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
@@ -89,12 +90,10 @@ export function Catalog({ sessionAccess, localMode }: { sessionAccess: { id: str
     const path = pathFor(item.procedure_id, item.version)
     return { queryKey: [path], queryFn: () => api<Procedure>(path), enabled: isReady(item.status), staleTime: DETAIL_FRESHNESS }
   }) })
-  const sessionQuery = useQuery({
-    queryKey: ['session', sessionAccess?.id],
-    queryFn: () => api<Session>(sessionPath(sessionAccess!.id), 'GET', undefined, sessionAccess!.token),
-    enabled: Boolean(sessionAccess?.id && sessionAccess.token),
+  const itemPaths = new Set(items.map(item => pathFor(item.procedure_id, item.version)))
+  const sessions = useQueries({
+    queries: applications.filter(entry => !entry.path || itemPaths.has(entry.path)).map(applicationQuery),
   })
-  const session = sessionQuery.isSuccess ? sessionQuery.data : undefined
   const paged = Boolean(cursor || query.data?.next_cursor)
   const showFilters = items.length >= FILTER_THRESHOLD
   const searchText = search.trim().toLocaleLowerCase('es')
@@ -106,7 +105,6 @@ export function Catalog({ sessionAccess, localMode }: { sessionAccess: { id: str
     if (filter === 'soon') return closesSoon(closingDate(detail)?.iso)
     return Boolean(detail?.questions.find(question => question.id === 'academic_status' && question.type === 'enum')?.options.some(option => option.value === filter))
   }) : entries
-  const matchingSession = session && items.some(item => item.procedure_id === session.procedure_id && item.version === session.version)
 
   function changePage(next?: string) {
     setCursor(next)
@@ -122,7 +120,7 @@ export function Catalog({ sessionAccess, localMode }: { sessionAccess: { id: str
       <p className="lead text-ink">Encuentra una beca o programa de formación. Revisa sus requisitos y prepara tu postulación a tu ritmo.</p>
       <div className="actions">
         <Link className="action hero-upload" to="/subir-pdf"><FileText aria-hidden /> Subir un PDF</Link>
-        {session && !matchingSession && <Link className="action catalog-arrow" to={`/postulacion/${encodeURIComponent(session.session_id)}/ruta`}>Continuar mi ruta <ArrowRight aria-hidden /></Link>}
+        {applications.length > 0 && <Link className="action catalog-arrow" to="/mis-postulaciones">Mis postulaciones <ArrowRight aria-hidden /></Link>}
       </div>
     </div>
     <section className="catalog-listing" aria-labelledby="catalogo-titulo">
@@ -142,7 +140,7 @@ export function Catalog({ sessionAccess, localMode }: { sessionAccess: { id: str
           <button type="button" className="action" onClick={() => void query.refetch()}>Intentar de nuevo</button>
         </div> : filtered.length ? <ul className={`catalog-grid${filtered.length === 1 ? ' catalog-grid-single' : ''}`} role="list">
           {filtered.map(({ item, detail, loadingDetail }) => <li key={pathFor(item.procedure_id, item.version)}>
-            <Opportunity item={item} detail={detail} loadingDetail={loadingDetail} session={session?.procedure_id === item.procedure_id && session.version === item.version ? session : undefined} />
+            <Opportunity item={item} detail={detail} loadingDetail={loadingDetail} session={sessions.find(result => result.isSuccess && result.data.procedure_id === item.procedure_id && result.data.version === item.version)?.data} />
           </li>)}
         </ul> : <div className="card catalog-message">
           <p className="font-semibold">{items.length ? 'No encontramos convocatorias con esos filtros.' : 'Por ahora no hay convocatorias publicadas.'}</p>

@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.compiler import digest
-from app.domain import Closed, Key, Scalar, build_route
+from app.domain import Closed, Key, Scalar, build_route, can_prepare
 from app.local import FIXTURES, LocalStore
 
 app = FastAPI(title="PostulaSinBarreras", version="1.0")
@@ -337,12 +337,7 @@ def update_requirement(
 ):
     data, procedure = editable(session_id, authorization, body.revision)
     route, _ = build_route(procedure, data["answers"], data["completion"])
-    if not any(
-        item["id"] == rid
-        and item["applicability"] == "APPLICABLE"
-        and item["type"] != "INFORMATION"
-        for item in route
-    ):
+    if not any(item["id"] == rid and can_prepare(item) for item in route):
         fail(
             422,
             "INVALID_REQUIREMENT",
