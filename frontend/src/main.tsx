@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCircle2, CircleAlert, CircleHelp, Contrast, ExternalLink, FileText, GraduationCap, Headphones, ListChecks, LoaderCircle, LockKeyhole, Route as RouteIcon, SlidersHorizontal, Type } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCircle2, CircleAlert, CircleHelp, Clock, Contrast, ExternalLink, FileText, GraduationCap, Headphones, ListChecks, LoaderCircle, LockKeyhole, SlidersHorizontal, Type } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -15,6 +15,29 @@ const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }
 const accessKey = 'postula.session'
 const answerSchema = z.object({ answers: z.record(z.string(), z.union([z.string(), z.number().int(), z.boolean(), z.null()])) })
 const labels = { APPLICABLE: 'Aplica a tu perfil', NOT_APPLICABLE: 'No aplica a tu perfil', UNDETERMINED: 'Por determinar', NEEDS_REVIEW: 'Revisa las bases' }
+const heroExample = {
+  title: 'Beca Excelencia 2026',
+  daysLeft: 12,
+  complete: 4,
+  total: 6,
+  documents: ['DNI', 'certificado de notas', 'carta de motivación'],
+}
+const horizonteExample = {
+  deadline: '31 de enero de 2027',
+  deadlineISO: '2027-01-31',
+  steps: [
+    { title: 'Formulario de postulación', description: 'Completa el formulario con los datos que te pide la institución.', type: 'Obligatorio', status: 'complete', page: 1, icon: ListChecks },
+    { title: 'Constancia de matrícula', description: 'Si estás estudiando, pide una constancia de matrícula del periodo en curso.', type: 'Si aplica', status: 'unknown', page: 1, icon: FileText },
+    { title: 'Constancia de egreso', description: 'Si ya egresaste, pide a tu centro de estudios un documento que lo confirme.', type: 'Si aplica', status: 'unknown', page: 1, icon: GraduationCap },
+    { title: 'Revisa la fecha de cierre', description: 'Anota el último día para postular y planifica cuándo prepararás tus documentos.', type: 'Opcional', status: 'pending', page: 1, icon: CalendarDays },
+  ],
+} as const
+
+const exampleStatuses = {
+  complete: { label: 'Completado', icon: CheckCircle2, style: 'pill-positive' },
+  unknown: { label: 'Por determinar', icon: CircleHelp, style: 'pill-caution' },
+  pending: { label: 'Pendiente', icon: Clock, style: '' },
+}
 
 function access(): { id: string; token: string } | null {
   try { return JSON.parse(localStorage.getItem(accessKey) || 'null') } catch { return null }
@@ -39,12 +62,44 @@ function Status({ item }: { item: Requirement }) {
   </span>
 }
 
+function Brand() {
+  return <Link className="brand" to="/" aria-label="Postula sin barreras, inicio">
+    <img className="brand-mark" src={`${import.meta.env.BASE_URL}brand-mark.png`} alt="" width={36} height={36} />
+    <span>Postula sin barreras</span>
+  </Link>
+}
+
+function AccessibilityTools({ size, contrast, toggleSize, toggleContrast, label }: {
+  size: boolean; contrast: boolean; toggleSize: () => void; toggleContrast: () => void; label: string
+}) {
+  return <div className="tools" role="group" aria-label={label}>
+    <button type="button" aria-pressed={size} onClick={toggleSize}><Type aria-hidden /> Texto grande</button>
+    <button type="button" aria-pressed={contrast} onClick={toggleContrast}><Contrast aria-hidden /> Alto contraste</button>
+  </div>
+}
+
 function Shell() {
   const location = useLocation()
+  const isHome = location.pathname === '/'
+  const header = useRef<HTMLElement>(null)
   const main = useRef<HTMLElement>(null)
   const [size, setSize] = useState(localStorage.getItem('postula.size') === 'large')
   const [contrast, setContrast] = useState(localStorage.getItem('postula.contrast') === 'on')
-  const health = useQuery({ queryKey: ['health'], queryFn: () => api<{ mode: string }>('/health') })
+  const preferences = { size, contrast, toggleSize: () => setSize(value => !value), toggleContrast: () => setContrast(value => !value) }
+  const health = useQuery({ queryKey: ['health'], queryFn: () => api<{ mode: string }>('/health'), enabled: import.meta.env.DEV })
+  const localNotice = import.meta.env.DEV && health.data?.mode === 'local' ? <p className={isHome ? 'site-frame mode-line' : 'mode-line'}>
+    <span className="pill pill-caution" title="Convocatoria ficticia y extracción de ejemplo. AWS está desactivado."><span aria-hidden className="size-1.5 rounded-full bg-current" /> Modo local<span className="sr-only">. Convocatoria ficticia y extracción de ejemplo. AWS está desactivado.</span></span>
+  </p> : null
+  useLayoutEffect(() => {
+    const nav = header.current
+    const content = main.current
+    if (!isHome || !nav || !content) return
+    const measureHeader = () => content.style.setProperty('--home-header-height', `${nav.getBoundingClientRect().height}px`)
+    measureHeader()
+    const observer = new ResizeObserver(measureHeader)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [isHome])
   useEffect(() => {
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
@@ -57,25 +112,17 @@ function Shell() {
   }, [size, contrast])
   return <>
     <a className="skip" href="#contenido">Saltar al contenido</a>
-    <header className="site-header"><div className="bar">
-      <Link className="brand" to="/"><span className="brand-mark"><ArrowUpRight aria-hidden className="size-5" /></span><span>PostulaSinBarreras</span></Link>
-      <nav aria-label="Navegación principal" className="order-3 flex w-full flex-wrap gap-1 border-t border-line pt-2 sm:order-none sm:w-auto sm:border-0 sm:pt-0">
-        <NavLink className="nav-link" to="/" end>Inicio</NavLink>
+    <header className="site-header" ref={header}><div className="site-frame bar">
+      <Brand />
+      <nav aria-label="Navegación principal">
         <NavLink className="nav-link" to="/convocatorias">Convocatorias</NavLink>
-        <NavLink className="nav-link" to="/privacidad">Privacidad</NavLink>
       </nav>
-      <div className="tools" aria-label="Preferencias de accesibilidad">
-        <button className="action" aria-pressed={size} onClick={() => setSize(!size)}><Type aria-hidden /> Texto grande</button>
-        <button className="action" aria-pressed={contrast} onClick={() => setContrast(!contrast)}><Contrast aria-hidden /> Alto contraste</button>
-      </div>
+      <AccessibilityTools {...preferences} label="Preferencias de accesibilidad" />
     </div></header>
-    <main id="contenido" className="site-frame min-h-[75vh] py-6 outline-none sm:py-9" tabIndex={-1} ref={main}>
-      {health.data?.mode === 'local' && <div className="mode-line">
-        <span className="pill"><span aria-hidden className="size-1.5 rounded-full bg-caution" /> Modo local</span>
-        <span>Convocatoria ficticia y extracción de ejemplo. AWS está desactivado.</span>
-      </div>}
+    <main id="contenido" className={`min-h-[75vh] outline-none ${isHome ? 'home-main' : 'site-frame py-6 sm:py-9'}`} tabIndex={-1} ref={main}>
+      {!isHome && localNotice}
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home localNotice={localNotice} />} />
         <Route path="/convocatorias" element={<Catalog />} />
         <Route path="/subir-pdf" element={<UploadPdf />} />
         <Route path="/convocatorias/:id/:version" element={<Details />} />
@@ -85,44 +132,153 @@ function Shell() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>
-    <footer className="border-t border-line bg-paper"><div className="site-frame flex flex-wrap items-center justify-between gap-2 py-5 text-sm text-muted"><span className="font-bold text-ink">PostulaSinBarreras</span><span>Orientación para preparar tu postulación</span></div></footer>
-  </>
-}
-function Home() {
-  const stored = access()
-  const features = [
-    { Icon: BookOpen, title: 'Consulta las bases', copy: 'Encuentra la página original que respalda cada requisito.' },
-    { Icon: RouteIcon, title: 'Arma tu ruta', copy: 'Responde unas preguntas y revisa los pasos que aplican a ti.' },
-    { Icon: ListChecks, title: 'Guarda tu avance', copy: 'Marca lo que preparaste y retoma tu lista cuando quieras.' },
-  ]
-
-  return <>
-    <section className="hero-stage" aria-labelledby="inicio-titulo">
-      <div className="hero-copy">
-        <p className="hero-kicker">Convocatorias educativas</p>
-        <h1 id="inicio-titulo">Postula a tu próxima <em>oportunidad.</em></h1>
-        <p className="hero-lead">Entiende las bases, identifica tus requisitos y prepara tu postulación a tu ritmo.</p>
-        <div className="actions hero-actions">
-          <Link className="action primary" to="/convocatorias">Explorar convocatorias <ArrowUpRight aria-hidden /></Link>
-          <Link className="action hero-secondary" to="/subir-pdf">Subir un PDF <FileText aria-hidden /></Link>
-          {stored && <Link className="action hero-secondary" to={'/postulacion/' + stored.id + '/ruta'}>Retomar mi postulación <ArrowRight aria-hidden /></Link>}
+    <footer className="site-footer">
+      <div className="site-frame footer-grid">
+        <div className="space-y-2"><Brand /><p className="max-w-[29ch]">Orientación para preparar tu postulación.</p></div>
+        <nav aria-label="Enlaces del pie de página">
+          <ul className="footer-links" role="list">
+            <li><Link to="/convocatorias">Convocatorias</Link></li>
+            <li><Link to="/privacidad">Privacidad</Link></li>
+          </ul>
+        </nav>
+        <div className="space-y-3">
+          <p className="max-w-[44ch]">La orientación no reemplaza a la institución convocante. Confirma siempre en las bases oficiales.</p>
+          <AccessibilityTools {...preferences} label="Preferencias de accesibilidad del pie de página" />
         </div>
       </div>
-      <figure className="hero-visual" aria-hidden="true">
-        <img src={studentPhoto} alt="" width="1536" height="1024" fetchPriority="high" />
-        <div className="hero-visual-caption">
-          <span className="hero-caption-icon"><RouteIcon aria-hidden /></span>
-          <span className="font-extrabold">Tu ruta de postulación</span>
+      <div className="site-frame">
+        <p className="border-t border-line py-4 text-xs text-muted">Proyecto para Hackathon AWS desde Cero · Reto 3: Impacto social</p>
+      </div>
+    </footer>
+  </>
+}
+function Home({ localNotice }: { localNotice: ReactNode }) {
+  const stored = access()
+  const [pausePreview, setPausePreview] = useState(false)
+  const { title, daysLeft, complete, total, documents } = heroExample
+
+  return <>
+    <section className="home-first-view" aria-labelledby="inicio-titulo">
+      {localNotice}
+      <div className="site-frame hero-stage">
+        <div className="hero-copy">
+          <p className="eyebrow hero-kicker">Convocatorias educativas</p>
+          <h1 id="inicio-titulo">Postula a tu próxima <em>oportunidad.</em></h1>
+          <p className="hero-lead">¿Viste una beca que te ilusiona? Te ayudamos a entender las bases y a preparar lo que necesitas, paso a paso.</p>
+          <div className="hero-actions">
+            <div className="actions">
+              <Link className="action primary" to="/convocatorias">Explorar convocatorias <ArrowUpRight aria-hidden /></Link>
+              <Link className="action hero-upload" to="/subir-pdf" aria-describedby="valor-pdf"><FileText aria-hidden /> Subir un PDF</Link>
+              {stored && <Link className="action" to={'/postulacion/' + stored.id + '/ruta'}>Retomar mi postulación <ArrowRight aria-hidden /></Link>}
+            </div>
+            <p id="valor-pdf" className="text-sm text-ink">Sube las bases y te las explicamos en minutos.</p>
+          </div>
+          <ul className="hero-access" aria-label="Opciones de accesibilidad" role="list">
+            <li>Lectura fácil</li><li>Alto contraste</li><li>Resumen en lenguaje simple</li>
+          </ul>
         </div>
-      </figure>
+        <div className="hero-media">
+          <div className="hero-portrait">
+            <div className="hero-visual">
+              <img src={studentPhoto} alt="Estudiante con un cuaderno junto a los arcos de sillar de Arequipa" width="1536" height="1024" fetchPriority="high" />
+            </div>
+            <span className="hero-sticker">Gratis</span>
+          </div>
+          <div className="hero-preview">
+            <article className="card hero-result" data-paused={pausePreview} aria-labelledby="beca-ejemplo">
+              <div className="flex items-start gap-3">
+                <span className="hero-result-icon"><GraduationCap aria-hidden className="size-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-muted">Ruta de ejemplo · simulación</p>
+                  <h2 id="beca-ejemplo" className="text-base sm:text-lg">{title}</h2>
+                </div>
+              </div>
+              <p className="text-sm font-semibold text-accent-strong"><CalendarDays aria-hidden className="me-1 inline size-4" /> Cierra en {daysLeft} días</p>
+              <div className="space-y-1">
+                <label className="block text-sm font-semibold" htmlFor="avance-ejemplo">{complete} de {total} requisitos listos</label>
+                <progress className="hero-progress" id="avance-ejemplo" value={complete} max={total} />
+              </div>
+            </article>
+            <div className="hero-documents"><FileText aria-hidden className="mt-0.5 size-4 shrink-0" /> <p><strong>Documentos que necesitas:</strong> {documents.join(', ')}.</p></div>
+            <button type="button" className="hero-motion-control" aria-pressed={pausePreview} onClick={() => setPausePreview(!pausePreview)}>Pausar movimiento<span aria-hidden>{pausePreview ? ' ✓' : ''}</span></button>
+          </div>
+        </div>
+      </div>
+      <div className="site-frame route-scroll-cue">
+        <a href="#ejemplo-ruta">Ver un ejemplo de ruta <ArrowDown aria-hidden className="size-4 shrink-0" /></a>
+      </div>
     </section>
-    <section className="feature-band" aria-label="Cómo funciona">
-      {features.map(({ Icon, title, copy }) => <article key={title}>
-        <span className="feature-icon"><Icon aria-hidden /></span>
-        <div className="min-w-0"><h2>{title}</h2><p>{copy}</p></div>
-      </article>)}
+    <ExampleRoute paused={pausePreview} />
+    <section className="closing-cta" aria-labelledby="cierre-titulo">
+      <div className="site-frame closing-cta-inner">
+        <h2 id="cierre-titulo">¿Tienes unas bases a la mano? <em>Súbelas y arma tu ruta.</em></h2>
+        <Link className="action closing-upload" to="/subir-pdf"><FileText aria-hidden /> Subir un PDF</Link>
+      </div>
     </section>
   </>
+}
+
+function ExampleRoute({ paused }: { paused: boolean }) {
+  const timeline = useRef<HTMLOListElement>(null)
+  const { steps, deadline, deadlineISO } = horizonteExample
+  const requirements = steps.filter(step => step.type !== 'Opcional')
+  const complete = requirements.filter(step => step.status === 'complete').length
+  const unknown = requirements.filter(step => step.status === 'unknown').length
+
+  useEffect(() => {
+    if (!timeline.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue
+        target.setAttribute('data-entered', '')
+        observer.unobserve(target)
+      }
+    }, { threshold: 0.12 })
+    for (const step of timeline.current.children) observer.observe(step)
+    return () => observer.disconnect()
+  }, [])
+
+  return <section id="ejemplo-ruta" className="home-example" aria-labelledby="ejemplo-titulo" tabIndex={-1} data-motion-paused={paused}>
+    <div className="site-frame route-layout">
+      <div className="route-summary">
+        <p className="eyebrow">Ejemplo de una ruta</p>
+        <h2 id="ejemplo-titulo">Beca <em>Horizonte</em></h2>
+        <span className="pill route-demo">Convocatoria ficticia</span>
+        <div className="route-overview">
+          <p><CalendarDays aria-hidden className="me-1 inline size-4" /> Cierre de ejemplo <time dateTime={deadlineISO} className="block font-bold">{deadline}</time></p>
+          <div className="space-y-2">
+            <label className="block font-bold" htmlFor="avance-horizonte">{complete} de {requirements.length} requisitos listos</label>
+            <progress className="hero-progress" id="avance-horizonte" value={complete} max={requirements.length} />
+            <p>{unknown} por determinar hasta conocer tu situación académica.</p>
+          </div>
+        </div>
+      </div>
+      <ol ref={timeline} className="route-timeline" role="list" aria-label="Pasos de la ruta de ejemplo">
+        {steps.map(({ title, description, type, status, page, icon: Icon }, index) => {
+          const { label, icon: StatusIcon, style } = exampleStatuses[status]
+          return <li className="route-step" key={title}>
+            <span className="route-number" aria-hidden="true">{index + 1}</span>
+            <article className="card route-card">
+              <div className="flex items-start gap-3">
+                <span className="hero-result-icon"><Icon className="size-5" aria-hidden /></span>
+                <div className="min-w-0 space-y-2">
+                  <h3 className="text-base font-bold sm:text-lg">{title}</h3>
+                  <div className="flex flex-wrap gap-1.5"><span className="pill route-type">{type}</span><span className={`pill ${style}`}><StatusIcon aria-hidden /> {label}</span></div>
+                </div>
+              </div>
+              <div className="space-y-1"><p className="route-caption">Explicación de ejemplo</p><p className="text-sm text-muted">{description}</p></div>
+              <div className="route-source">
+                <p className="route-caption">Fuente original</p>
+                <a className="action" href={`${import.meta.env.BASE_URL}bases-horizonte.pdf#page=${page}`}>
+                  <FileText aria-hidden /> Ver bases (PDF, página {page})<span className="sr-only">: {title}</span>
+                </a>
+              </div>
+            </article>
+          </li>
+        })}
+      </ol>
+    </div>
+  </section>
 }
 function Catalog() {
   const [cursor, setCursor] = useState<string>()
