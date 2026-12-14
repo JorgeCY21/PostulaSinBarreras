@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, Contrast, FileText, GraduationCap, ListChecks, LoaderCircle, LockKeyhole, SlidersHorizontal, Type } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, Contrast, FileText, GraduationCap, ListChecks, LoaderCircle, SlidersHorizontal, Type } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -15,6 +15,7 @@ import studentPhoto from './assets/postulante.webp'
 import './style.css'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const Privacy = lazy(() => import('./Privacy'))
 const accessKey = 'postula.session'
 const answerSchema = z.object({ answers: z.record(z.string(), z.union([z.string(), z.number().int(), z.boolean(), z.null()])) })
 const heroExample = {
@@ -122,7 +123,7 @@ function Shell() {
         <Route path="/convocatorias/:id/:version" element={<Details />} />
         <Route path="/postulacion/:id/:screen" element={<Guided />} />
         <Route path="/postulacion/:id/paso/:rid" element={<Guided />} />
-        <Route path="/privacidad" element={<Privacy />} />
+        <Route path="/privacidad" element={<Suspense fallback={<Loading>Cargando información de privacidad…</Loading>}><Privacy savedSessionId={access()?.id} /></Suspense>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </main>
@@ -328,15 +329,6 @@ function Details() {
       </aside>
     </div>
   </>
-}
-function Privacy() {
-  return <section className="panel">
-    <span className="grid size-12 place-items-center rounded-xl bg-tint text-accent"><LockKeyhole aria-hidden className="size-6" /></span>
-    <h1>Privacidad</h1>
-    <div className="space-y-4 text-muted"><p>Guardamos tus respuestas, el paso actual y tu avance para retomar la ruta. Evita ingresar datos personales.</p>
-    <p>Este navegador guarda un identificador de acceso. Si compartes el dispositivo, elimina la sesión desde el resumen al terminar. Las sesiones vencen automáticamente.</p></div>
-    <Link className="action" to="/"><ArrowLeft aria-hidden /> Volver al inicio</Link>
-  </section>
 }
 function Profile({ procedure, session, submit }: { procedure: Procedure; session: Session; submit: (answers: Record<string, Answer>) => Promise<void> }) {
   const question = new URLSearchParams(useLocation().search).get('pregunta')
