@@ -1,9 +1,37 @@
 # PostulaSinBarreras — Especificación maestra de producto, ingeniería y despliegue
 
-**Versión:** 1.0 · **Fecha:** 13 de diciembre de 2026 · **Estado:** diseño aprobado conceptualmente; implementación y pruebas pendientes de verificar.  
+**Versión base:** 1.0 · **Fecha:** 13 de diciembre de 2026 · **Seguimiento actualizado:** 14 de diciembre de 2026.
+
 **Competencia:** Hackathon AWS desde Cero, reto 3 — Impacto social. **Equipo:** dos desarrolladores. **Entrega:** 14 de diciembre de 2026.
 
-> Este documento es la fuente de verdad inicial para el repositorio y para ChatGPT Work. Las decisiones técnicas son propuestas de implementación, no afirmaciones de que los recursos ya existen. No inventar resultados, credenciales, permisos, enlaces de despliegue ni validaciones. Si una decisión cambia, registrar el cambio y actualizar los contratos afectados.
+El cuerpo del documento conserva la especificación original. El checklist registra el estado del MVP al 14 de diciembre. [Estado y evidencias](STATUS.md) · [Checklist de entrega](CHECKLIST_ENTREGA.md)
+
+## Seguimiento del alcance
+
+Una casilla marcada indica que la capacidad está implementada en el alcance descrito. Las comprobaciones pendientes se indican por separado.
+
+### P0 · MVP
+
+- [x] **Convocatorias y análisis (RF-001–003, RF-006–013).** Catálogo, carga de PDF, datos de la convocatoria, extracción por página, instrucciones, validación, persistencia y estado del análisis.
+- [x] **Reutilización por operador (RF-004, RF-027).** La ingesta por operador reutilizó el procedimiento al enviar dos veces el mismo PDF. Cada carga privada pública conserva una clave por trabajo.
+- [x] **Perfil y motor de reglas (RF-016–018, RF-021–024, RF-026).** Preguntas guiadas, respuestas persistentes, estados de aplicabilidad y rutas distintas para estudiante matriculado y egresado.
+- [x] **Asistente, avance y plazos (RF-028–032, RF-034, RF-041–045).** Guías, navegación, preparación manual, resumen, historial y fechas respaldadas o marcadas para revisión.
+- [x] **Lectura y presentación (RF-048–050, RF-052).** Audio de Polly, texto grande, alto contraste e instrucciones en lenguaje sencillo.
+- [x] **Trazabilidad (RF-056–061).** Página, cita y bases originales cuando corresponden. Los requisitos sin cita contrastada conservan el aviso de revisión y pueden marcarse como preparados.
+- [ ] **Validación de accesibilidad (RF-051, RF-053).** Recorrer el flujo completo con teclado y lector de pantalla, y comprobar los estados anunciados, el foco, el zoom y la vista móvil.
+
+**Regla de avance adoptada:** el denominador cuenta los requisitos obligatorios que aplican o requieren revisar las bases, con exclusión de los informativos. Los requisitos por determinar quedan fuera del cálculo. Marcar un requisito como preparado mantiene visible cualquier aviso de revisión. Esta regla actualiza el criterio original de RF-042 y RN-004.
+
+### P1 y P2 · Ampliaciones
+
+- [x] **OCR integrado (RF-014).** Textract recupera texto en páginas sin texto seleccionable. La reconstrucción por página tiene una prueba local con respuestas simuladas.
+- [ ] **OCR en la demo pública (RF-014).** Verificar un PDF escaneado real de punta a punta antes de usarlo en el video.
+- [x] **Editar y recalcular el perfil (RF-019–020).** La ruta se recalcula al guardar las respuestas.
+- [x] **Dependencias (RF-025).** El motor ordena los requisitos por dependencias declaradas y valida el grafo.
+- [x] **Velocidad del audio (RF-055).** El reproductor de audio de la plataforma permite ajustar la velocidad.
+- [ ] **Revisión editorial y versionado (RF-005, RF-015).** La CLI permite revisar y publicar. Quedan pendientes la edición de la extracción y la validación de un flujo completo para publicar versiones corregidas.
+- [ ] **Adjuntos personales (RF-035–040).** Pendiente. El aviso específico de revisión preliminar aplica cuando se habilite esa función.
+- [ ] **Explicación adicional, exportación, recordatorios y entrada por voz (RF-033, RF-046–047, RF-054).** Backlog.
 
 ## 0. Instrucciones de ejecución para Work
 
@@ -553,15 +581,18 @@ Plan de emergencia: primero catálogo con una convocatoria procesada realmente e
 
 Una funcionalidad P0 está terminada cuando cumple criterio de aceptación, tiene manejo de errores, no expone datos, se integra al flujo y posee evidencia reproducible. El repositorio contiene lockfiles, README, setup local, arquitectura, `.env.example`, esquema OpenAPI, pruebas y configuración SAM. No versionar .env, credenciales, PDFs personales, caches, dist, .venv ni node_modules. Revisar licencia de dependencias y documentos antes de hacer público. Incluir README con problema, usuarios, solución, innovación, capturas, flujo, arquitectura, servicios usados, instalación, variables, despliegue, pruebas, limitaciones, integrantes y enlaces reales. Revisar Git history por secretos antes de publicar; si hubo exposición, revocar/rotar credencial, no basta borrar archivo.
 
-Checklist final:
-- [ ] Repositorio público autorizado y README reproducible.
-- [ ] Demo HTTPS funcional, versión estable y sin mocks ocultos.
-- [ ] Título, descripción, reto 3 e integrantes activos.
-- [ ] Arquitectura y explicación del uso real de AWS.
-- [ ] Documento de prueba y fuentes verificadas.
-- [ ] Resultados medidos, limitaciones y diferencias respecto al baseline.
-- [ ] Video máximo 5 minutos; objetivo 4:30–4:45 para margen.
-- [ ] Enlaces probados desde sesión externa y entrega registrada antes del cierre.
+Checklist de entregables:
+
+- [x] README con instrucciones reproducibles, título, descripción, Reto 3 e integrantes.
+- [x] Demo HTTPS publicada y API verificada en modo AWS.
+- [x] Arquitectura y explicación del uso de los servicios de AWS documentadas.
+- [x] Beca Horizonte disponible como caso ficticio con fuentes contrastadas y perfiles distintos.
+- [ ] Confirmar acceso público a GitHub y resultado del CI remoto.
+- [ ] Completar las mediciones comparativas si se presentarán cifras de impacto o rendimiento.
+- [ ] Grabar un video de máximo cinco minutos. Duración objetivo de 4:30 a 4:45.
+- [ ] Probar los enlaces desde incógnito y guardar el comprobante de entrega.
+
+El [checklist de entrega](CHECKLIST_ENTREGA.md) organiza estas tareas por criterio de evaluación.
 
 ## 19. Guion de demostración (propuesta de 4:40)
 
