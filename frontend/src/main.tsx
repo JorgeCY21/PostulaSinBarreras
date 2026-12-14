@@ -2,12 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, Check, CheckCircle2, CircleAlert, CircleHelp, Clock, Contrast, ExternalLink, FileText, GraduationCap, Headphones, ListChecks, LoaderCircle, LockKeyhole, SlidersHorizontal, Type } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, Contrast, FileText, GraduationCap, ListChecks, LoaderCircle, LockKeyhole, SlidersHorizontal, Type } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError, pathFor, sessionPath, sourceURL, uploadAccess, type Answer, type Evidence, type Procedure, type Requirement, type Session } from './api'
+import { api, ApiError, pathFor, sessionPath, uploadAccess, type Answer, type Procedure, type Session } from './api'
 import { Catalog } from './Catalog'
+import { Source } from './DocumentSource'
+import { GuidedRouteView, GuidedStepView, RouteStatus } from './GuidedViews'
 import { UploadPdf } from './UploadPdf'
 import studentPhoto from './assets/postulante.webp'
 import './style.css'
@@ -15,7 +17,6 @@ import './style.css'
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 const accessKey = 'postula.session'
 const answerSchema = z.object({ answers: z.record(z.string(), z.union([z.string(), z.number().int(), z.boolean(), z.null()])) })
-const labels = { APPLICABLE: 'Aplica a tu perfil', NOT_APPLICABLE: 'No aplica a tu perfil', UNDETERMINED: 'Por determinar', NEEDS_REVIEW: 'Revisa las bases' }
 const heroExample = {
   title: 'Beca Excelencia 2026',
   daysLeft: 12,
@@ -52,15 +53,6 @@ function Loading({ children }: { children: string }) {
   return <div role="status" className="card loading-panel">
     <span className="loading-lines" aria-hidden="true"><i /><i /><i /></span><span>{children}</span>
   </div>
-}
-
-function Status({ item }: { item: Requirement }) {
-  const completed = item.applicability === 'APPLICABLE' && item.completion === 'COMPLETED'
-  const uncertain = item.applicability === 'UNDETERMINED' || item.applicability === 'NEEDS_REVIEW'
-  return <span className={'pill ' + (completed ? 'pill-positive' : uncertain ? 'pill-caution' : '')}>
-    {completed ? <Check aria-hidden /> : uncertain ? <CircleHelp aria-hidden /> : null}
-    {labels[item.applicability]}{!item.mandatory && ' · Opcional'}{completed && ' · Preparado'}
-  </span>
 }
 
 function Brand() {
@@ -282,23 +274,6 @@ function ExampleRoute({ paused }: { paused: boolean }) {
     </div>
   </section>
 }
-function Source({ path, references = [] }: { path: string; references?: Evidence[] }) {
-  const [opening, setOpening] = useState(false)
-  const [url, setUrl] = useState('')
-  const [error, setError] = useState<unknown>()
-  async function load() {
-    setOpening(true); setError(undefined)
-    try { setUrl((await api<{ url: string }>(path + '/source', 'GET', undefined, uploadAccess(path))).url) }
-    catch (err) { setError(err) }
-    finally { setOpening(false) }
-  }
-  return <div className="source">
-    {references.map(({ page, excerpt }) => <blockquote key={page + excerpt}><p>{excerpt}</p><cite>PDF original, página {page}</cite></blockquote>)}
-    <button className="action" onClick={load} disabled={opening}>{opening ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <FileText aria-hidden />}{opening ? 'Preparando enlace…' : url ? 'Renovar enlace a las bases' : 'Consultar bases originales'}</button>
-    {url && <ul aria-live="polite">{(references.length ? [...new Set(references.map(item => item.page))] : [undefined]).map(page => <li key={page ?? 'pdf'}><a href={sourceURL(url, page)} target="_blank" rel="noreferrer">{page ? 'Abrir página ' + page : 'Abrir PDF'} (nueva pestaña) <ExternalLink aria-hidden className="inline size-3.5" /></a></li>)}</ul>}
-    {error != null && <ErrorBox error={error} />}
-  </div>
-}
 function Details() {
   const { id = '', version = '' } = useParams()
   const path = pathFor(id, version)
@@ -364,48 +339,28 @@ function Privacy() {
   </section>
 }
 function Profile({ procedure, session, submit }: { procedure: Procedure; session: Session; submit: (answers: Record<string, Answer>) => Promise<void> }) {
+  const question = new URLSearchParams(useLocation().search).get('pregunta')
   const form = useForm({ resolver: zodResolver(answerSchema), defaultValues: { answers: session.answers } })
+  useEffect(() => {
+    if (!question || !procedure.questions.some(item => item.id === question)) return
+    const frame = requestAnimationFrame(() => document.getElementById(`profile-question-${question}`)?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [question, procedure.questions])
   return <form className="panel" onSubmit={form.handleSubmit(({ answers }) => submit(answers))}>
     <div className="space-y-3"><div className="section-title"><SlidersHorizontal aria-hidden /><p className="eyebrow">Perfil de postulación</p></div><h1>Cuéntanos tu situación</h1><p className="lead">Si tienes dudas, deja la respuesta en blanco o selecciona «No sé».</p></div>
     {procedure.questions.map(question => <div className="question" key={question.id}>
-      <label htmlFor={question.id}>{question.label}</label>
+      <label htmlFor={`profile-question-${question.id}`}>{question.label}</label>
       {question.type === 'enum' || question.type === 'boolean' ?
-        <select id={question.id} defaultValue={String(session.answers[question.id] ?? '')} {...form.register(`answers.${question.id}`, { setValueAs: (value: string) => value === '' ? null : question.type === 'boolean' ? value === 'true' : value })}>
+        <select id={`profile-question-${question.id}`} defaultValue={String(session.answers[question.id] ?? '')} {...form.register(`answers.${question.id}`, { setValueAs: (value: string) => value === '' ? null : question.type === 'boolean' ? value === 'true' : value })}>
           <option value="">No sé</option>
           {(question.type === 'boolean' ? [{ value: 'true', label: 'Sí' }, { value: 'false', label: 'No' }] : question.options).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select> :
-        <input id={question.id} type={question.type === 'integer' ? 'number' : 'text'} step={question.type === 'integer' ? 1 : undefined} maxLength={120}
+        <input id={`profile-question-${question.id}`} type={question.type === 'integer' ? 'number' : 'text'} step={question.type === 'integer' ? 1 : undefined} maxLength={120}
           {...form.register(`answers.${question.id}`, { setValueAs: (value: string) => value === '' ? null : question.type === 'integer' ? Number(value) : value })} />}
       {form.formState.errors.answers?.[question.id] && <p role="alert" className="text-sm font-semibold text-danger">Revisa el formato de tu respuesta.</p>}
     </div>)}
     <button className="action primary" disabled={form.formState.isSubmitting}>{form.formState.isSubmitting ? 'Guardando…' : 'Ver mi ruta'}{form.formState.isSubmitting ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <ArrowRight aria-hidden />}</button>
   </form>
-}
-function AudioPlayer({ id, token, item }: { id: string; token: string; item: Requirement }) {
-  const [audio, setAudio] = useState('')
-  const [notice, setNotice] = useState('')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel() }, [])
-  async function listen() {
-    setBusy(true); setNotice('')
-    try {
-      const result = await api<{ audio_url?: string }>(sessionPath(id) + '/audio', 'POST', { requirement_id: item.id }, token)
-      if (result.audio_url) setAudio(result.audio_url)
-      else if ('speechSynthesis' in window) {
-        const speech = new SpeechSynthesisUtterance([item.simple_instruction, ...(item.steps ?? [])].join(' '))
-        speech.lang = 'es-PE'
-        speech.onerror = () => setNotice('El navegador no pudo reproducir la instrucción.')
-        window.speechSynthesis.cancel()
-        window.speechSynthesis.speak(speech)
-        setNotice('Lectura del navegador · modo local.')
-      } else setNotice('La lectura en voz alta no está disponible en este navegador.')
-    } catch (err) { setNotice(errorText(err)) }
-    finally { setBusy(false) }
-  }
-  return <div className="actions"><button className="action" onClick={listen} disabled={busy}><Headphones aria-hidden /> {busy ? 'Preparando audio…' : 'Escuchar instrucción'}</button>
-    {audio && <audio controls preload="none" src={audio} aria-label="Instrucción en audio" />}
-    {notice && <span role="status" className="text-sm text-muted">{notice}</span>}
-    {notice.startsWith('Lectura') && <button className="action" onClick={() => { window.speechSynthesis.cancel(); setNotice('') }}>Detener lectura</button>}</div>
 }
 function Guided() {
   const { id = '', screen, rid } = useParams()
@@ -434,12 +389,14 @@ function Guided() {
       const updated = await api<Session>(sessionPath(id) + path, method, { ...body, revision: session!.revision }, token)
       queryClient.setQueryData(key, updated)
       if (next) navigate(next)
+      return true
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) void query.refetch()
       setError(err)
+      return false
     } finally { setBusy(false) }
   }
-  function go(step: string) { return change('/position', 'PATCH', { current_step: step }, root + '/paso/' + step) }
+  function go(step: string) { return change('/position', 'PATCH', { current_step: step }, root + '/paso/' + encodeURIComponent(step)) }
   async function remove() {
     if (!window.confirm('Se borrarán tus respuestas y tu avance. ¿Eliminar esta sesión?')) return
     setBusy(true)
@@ -449,38 +406,11 @@ function Guided() {
     } catch (err) { setError(err) }
     finally { setBusy(false) }
   }
-  if (screen === 'perfil') return <div className="mx-auto max-w-4xl space-y-3"><Link className="back-link" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><Profile procedure={procedure.data} session={session} submit={answers => change('/answers', 'PUT', { answers }, root + '/ruta')} />{error != null && <ErrorBox error={error} />}</div>
-  if (rid) return item ? <div className="mx-auto max-w-5xl space-y-3">
-    <Link className="back-link" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link>
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,21rem)]">
-      <section className="card editorial-panel space-y-5 p-5 sm:p-8">
-        <p className="eyebrow">Paso {stepIndex + 1} de {steps.length}</p>
-        <h1>{item.title}</h1>
-        <Status item={item} />
-        <div className="space-y-2 rounded-xl bg-tint p-4 sm:p-5">
-          <h2>{item.steps?.length ? 'Cómo hacerlo paso a paso' : 'Qué necesitas hacer'}</h2>
-          <p>{item.simple_instruction}</p>
-          {!!item.steps?.length && <ol className="list-decimal space-y-2 pl-6">
-            {item.steps.map((instruction, index) => <li key={index} className="wrap-anywhere pl-1">{instruction}</li>)}
-          </ol>}
-          <AudioPlayer key={rid} id={id} token={token} item={item} />
-        </div>
-        <p className="text-sm text-muted">Tu marca registra lo que preparaste. La institución revisará tu postulación.</p>
-        <div className="actions border-t border-line pt-4">
-          {item.applicability === 'APPLICABLE' && item.type !== 'INFORMATION' && <button className="action primary" disabled={busy} onClick={() => void change('/requirements/' + rid, 'PATCH', { status: item.completion === 'COMPLETED' ? 'PENDING' : 'COMPLETED' })}><Check aria-hidden />{item.completion === 'COMPLETED' ? 'Marcar pendiente' : 'Marcar como preparado'}</button>}
-          {stepIndex > 0 && <button className="action" disabled={busy} onClick={() => void go(steps[stepIndex - 1].id)}><ArrowLeft aria-hidden /> Anterior</button>}
-          {stepIndex < steps.length - 1 ? <button className="action" disabled={busy} onClick={() => void go(steps[stepIndex + 1].id)}>Siguiente <ArrowRight aria-hidden /></button> : <Link className="action" to={root + '/resumen'}>Ver resumen <ArrowRight aria-hidden /></Link>}
-        </div>
-        {error != null && <ErrorBox error={error} />}
-      </section>
-      <aside className="card space-y-4 p-5" aria-labelledby="fuente-original">
-        <div className="section-title"><FileText aria-hidden /><h2 id="fuente-original">Fuente original</h2></div>
-        <Source key={rid} path={procPath} references={item.verification_status === 'TEXT_MATCHED' ? item.sources : []} />
-      </aside>
-    </div>
-  </div> : <Navigate to={root + '/ruta'} replace />
-  if (screen !== 'ruta' && screen !== 'resumen') return <Navigate to={root + '/ruta'} replace />
-  const summary = screen === 'resumen'
+  const feedback = error != null ? <ErrorBox error={error} /> : null
+  if (screen === 'perfil') return <div className="mx-auto max-w-4xl space-y-3"><Link className="back-link" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><Profile procedure={procedure.data} session={session} submit={async answers => { await change('/answers', 'PUT', { answers }, root + '/ruta') }} />{feedback}</div>
+  if (rid) return item ? <GuidedStepView key={rid} item={item} session={session} procedure={procedure.data} index={stepIndex} steps={steps} id={id} token={token} path={procPath} root={root} busy={busy} go={go} prepare={complete => change('/requirements/' + encodeURIComponent(rid), 'PATCH', { status: complete ? 'COMPLETED' : 'PENDING' })} error={feedback} /> : <Navigate to={root + '/ruta'} replace />
+  if (screen === 'ruta') return <GuidedRouteView procedure={procedure.data} session={session} path={procPath} root={root} busy={busy} go={go} error={feedback} />
+  if (screen !== 'resumen') return <Navigate to={root + '/ruta'} replace />
   const progress = session.progress
   const metrics = [
     ['Pendientes', progress.pending], ['Por determinar', progress.undetermined],
@@ -489,8 +419,8 @@ function Guided() {
   return <section className="space-y-5">
     <div className="page-heading mb-0">
       <p className="eyebrow">{procedure.data.title}</p>
-      <h1>{summary ? 'Resumen de tu postulación' : 'Mi ruta de postulación'}</h1>
-      {summary && <p className="lead">Esta es una guía de preparación. Consulta las bases y envía tu solicitud mediante los canales de la institución.</p>}
+      <h1>Resumen de tu postulación</h1>
+      <p className="lead">Esta es una guía de preparación. Consulta las bases y envía tu solicitud mediante los canales de la institución.</p>
     </div>
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,21rem)]">
       <div className="card min-w-0">
@@ -499,7 +429,7 @@ function Guided() {
           {session.route.map(step => <li key={step.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
             <div className="flex min-w-0 flex-[1_1_13rem] items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-tint text-accent"><FileText aria-hidden className="size-4" /></span>
-              <div className="min-w-0 space-y-1"><p className="font-bold wrap-anywhere">{step.title}</p><Status item={step} /></div>
+              <div className="min-w-0 space-y-1"><p className="font-bold wrap-anywhere">{step.title}</p><RouteStatus item={step} /></div>
             </div>
             {step.applicability !== 'NOT_APPLICABLE' && <button className="action" disabled={busy} onClick={() => void go(step.id)} aria-label={'Ver guía de ' + step.title}>Ver guía <ArrowRight aria-hidden /></button>}
           </li>)}
@@ -517,14 +447,13 @@ function Guided() {
             {metrics.map(([label, value]) => <div key={label} className="rounded-lg border border-line bg-canvas px-3 py-2"><dt className="text-xs text-muted">{label}</dt><dd className="text-lg font-bold tabular-nums">{value}</dd></div>)}
           </dl>
         </div>
-        {!summary && session.current_step && steps.some(step => step.id === session.current_step) && <button className="action primary w-full" disabled={busy} onClick={() => navigate(root + '/paso/' + session.current_step)}>Retomar último paso <ArrowRight aria-hidden /></button>}
       </div>
     </div>
     <div className="actions">
       <Link className="action" to={root + '/perfil'}><SlidersHorizontal aria-hidden /> Editar respuestas</Link>
-      {summary ? <><Link className="action" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><button className="action destructive sm:ml-auto" disabled={busy} onClick={() => void remove()}>Eliminar sesión</button></> : <Link className="action primary" to={root + '/resumen'}>Ver resumen <ArrowRight aria-hidden /></Link>}
+      <Link className="action" to={root + '/ruta'}><ArrowLeft aria-hidden /> Volver a mi ruta</Link><button className="action destructive sm:ml-auto" disabled={busy} onClick={() => void remove()}>Eliminar sesión</button>
     </div>
-    {error != null && <ErrorBox error={error} />}
+    {feedback}
   </section>
 }
 

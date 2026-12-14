@@ -193,7 +193,7 @@
   .catalog-main .mode-line { @apply lg:mb-1; }
   .catalog-page { @apply grid gap-7 sm:gap-9; }
   .catalog-heading { @apply relative isolate grid justify-items-start gap-4 overflow-hidden rounded-xl border border-line bg-paper px-4 py-6 sm:px-9 sm:py-9; }
-  .catalog-heading::before, .upload-page > .upload-intro::before {
+  .catalog-heading::before, .upload-page > .upload-intro::before, .guided-heading::before {
     content: "";
     @apply pointer-events-none absolute -end-16 -bottom-28 -z-10 h-[125%] w-[50%] min-w-56 rounded-t-full border border-accent/15 bg-tint/55 sm:-end-5;
   }
@@ -269,6 +269,36 @@
   .upload-local-note + .pdf-submit { @apply mt-3; }
   .upload-page .pdf-submit { @apply sticky bottom-0 z-20 border-t border-line bg-paper pt-3 lg:static; padding-block-end: max(.375rem, env(safe-area-inset-bottom)); }
   .upload-page .pdf-submit > p { @apply min-w-[8rem] flex-1 max-sm:text-xs; }
+  .guided-page { --route-gap: 1rem; --route-node: 2rem; --guided-check-duration: 220ms; }
+  .guided-heading { @apply relative isolate grid justify-items-start gap-3 overflow-hidden rounded-xl border border-line bg-paper p-4 sm:p-7; }
+  .guided-heading::before { @apply opacity-75; }
+  .guided-heading h1 { @apply text-balance wrap-anywhere; font-size: clamp(2rem, 5vw, 3.75rem); }
+  .guided-heading .opportunity-accent { @apply inline-block; }
+  .guided-layout, .guided-step-layout { @apply grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-6; }
+  .guided-aside { @apply grid min-w-0 gap-3 lg:sticky lg:top-5 lg:col-start-2 lg:row-start-1; }
+  .guided-panel { @apply grid min-w-0 justify-items-start gap-3 p-4 sm:p-6; }
+  .guided-panel > :is(.source, .guided-position, .guided-instructions-copy, .guided-audio) { @apply w-full; }
+  .guided-next { @apply flex flex-wrap items-center justify-between gap-3 border-accent/45 bg-tint p-4 sm:p-6; }
+  .guided-page .route-step:not(:last-child)::before { @apply bg-accent/50; }
+  .guided-page .route-card { @apply shadow-panel; }
+  .guided-progress { @apply border border-accent/40; }
+  .guided-profile-prompt { @apply grid justify-items-start gap-2 rounded-lg border border-line bg-canvas p-3 text-sm text-ink; }
+  .guided-end { @apply grid gap-3 border-t border-line pt-4; }
+  .guided-source { @apply lg:sticky lg:top-5; }
+  .guided-position { @apply grid max-w-sm gap-2 text-sm font-semibold text-accent-strong; }
+  .guided-position label { @apply flex items-center gap-2; }
+  .guided-instructions-copy { @apply grid max-w-[65ch] gap-3 rounded-xl bg-tint p-4 text-base text-ink wrap-anywhere sm:p-6; }
+  .guided-instructions-list { @apply grid gap-3; }
+  .guided-instructions-list li { @apply grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-2; }
+  .guided-instructions-list li > span { @apply grid size-7 place-items-center rounded-full bg-accent-strong text-sm font-bold text-paper; }
+  .guided-audio { @apply grid justify-items-start gap-2 border-t border-line pt-4; }
+  .guided-audio > div { @apply max-w-full; }
+  .guided-audio > p:empty, .guided-completion:has(> p:only-child:empty) { @apply hidden; }
+  .guided-completion { @apply lg:col-start-1; }
+  .guided-step-actions { @apply z-20 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper p-3 shadow-panel lg:col-span-2 lg:p-4; }
+  .guided-prepared { @apply border-positive/50 bg-positive-tint text-positive; }
+  .guided-step-layout > :is(.guided-instruction, .guided-source) :is(a, button, select) { scroll-margin-block-end: 9rem; }
+  html.contrast .guided-heading::before { @apply hidden; }
   html.contrast :is(.catalog-heading, .upload-page > .upload-intro)::before { @apply hidden; }
   html.contrast :is(.upload-entry, .pdf-dropzone, .pdf-selection, .pdf-submit-button) { @apply border-ink; }
   .site-footer { @apply border-t border-line bg-paper text-sm text-muted; }
@@ -297,7 +327,10 @@
   .hero-media { --hero-overlap: 3rem; }
   .hero-visual { max-block-size: max(14rem, calc(100svh - var(--home-header-height, 3.75rem) - 19.5rem)); }
   .hero-result { margin-inline-start: calc(-.5 * var(--hero-overlap)); }
-  .route-timeline { margin-block-start: -.75rem; }
+  .home-example .route-timeline { margin-block-start: -.75rem; }
+}
+@media (width < 64rem) and (height >= 34rem) {
+  .guided-step-actions { @apply sticky bottom-0; margin-block-end: env(safe-area-inset-bottom); }
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes arrive { from { opacity: 0; transform: translateY(.65rem); } to { opacity: 1; transform: translateY(0); } }
@@ -319,6 +352,10 @@
   .catalog-heading > .lead { animation-delay: calc(2 * var(--hero-enter-step)); }
   .catalog-heading > .actions { animation-delay: calc(3 * var(--hero-enter-step)); }
   .catalog-heading:focus-within > * { animation: none; }
+  .guided-heading > * { animation: arrive var(--hero-enter-duration) cubic-bezier(.2,.7,.25,1) both; }
+  .guided-heading h1 { animation-delay: var(--hero-enter-step); }
+  .guided-heading:focus-within > * { animation: none; }
+  .guided-check { animation: pdf-selected var(--guided-check-duration) ease-out; }
   .upload-page > * { animation: arrive var(--hero-enter-duration) cubic-bezier(.2,.7,.25,1) both; }
   .upload-page > .upload-workflow { animation-delay: var(--hero-enter-step); }
   .upload-page > .upload-guide { animation-delay: calc(2 * var(--hero-enter-step)); }

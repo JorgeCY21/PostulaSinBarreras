@@ -1,8 +1,9 @@
 export const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1'
 export type Answer = string | number | boolean | null
 export type Evidence = { page: number; excerpt: string }
+export type Condition = { op: 'AND' | 'OR'; args: Condition[] } | { op: 'EQ' | 'NEQ' | 'GT' | 'GTE' | 'LT' | 'LTE' | 'IN' | 'EXISTS'; field: string }
 export type Question = { id: string; label: string; type: 'enum' | 'boolean' | 'integer' | 'string'; options: { value: string; label: string }[] }
-export type Requirement = { id: string; title: string; type: string; simple_instruction: string; steps?: string[]; sources: Evidence[]; mandatory: boolean; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string }
+export type Requirement = { id: string; title: string; type: string; simple_instruction: string; steps?: string[]; sources: Evidence[]; mandatory: boolean; condition?: Condition | null; applicability: 'APPLICABLE' | 'NOT_APPLICABLE' | 'UNDETERMINED' | 'NEEDS_REVIEW'; verification_status: string; completion: string }
 export type Summary = { procedure_id: string; version: string; title: string; institution: string | null; description: string | null; status: string }
 export type Procedure = Omit<Summary, 'procedure_id' | 'version'> & {
   dates: { label: string; literal: string; iso?: string | null; sources: Evidence[] }[];
@@ -18,6 +19,11 @@ export type Session = {
 export const pathFor = (id: string, version: string) => '/procedures/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version)
 export const sessionPath = (id: string) => '/sessions/' + encodeURIComponent(id)
 export const uploadAccess = (path: string) => localStorage.getItem('postula.upload:' + path) ?? undefined
+
+export function closingDate(detail?: Procedure) {
+  return detail?.dates.find(({ label }) => /(?:cierre|fecha l[ií]mite|[úu]ltimo d[ií]a).*(?:postul|inscri|solicitud)/i.test(label))
+    ?? detail?.dates.find(({ label }) => /^(?:cierre|fecha l[ií]mite)$/i.test(label.trim()))
+}
 
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message) }

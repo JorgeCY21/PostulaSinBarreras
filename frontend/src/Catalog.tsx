@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, CircleAlert, CircleHelp, Clock, FileText, GraduationCap, ListChecks, Search } from 'lucide-react'
-import { api, pathFor, sessionPath, type Procedure, type Session, type Summary } from './api'
+import { api, closingDate, pathFor, sessionPath, type Procedure, type Session, type Summary } from './api'
 import { UploadPdf } from './UploadPdf'
 
 const FILTER_THRESHOLD = 6
@@ -27,11 +27,6 @@ function routeStatus(status: string) {
   if (status === 'PROCESSING') return { label: 'Procesando', Icon: Clock, tone: '' }
   if (status === 'FAILED') return { label: 'Error al procesar', Icon: CircleAlert, tone: 'pill-caution' }
   return { label: 'Estado no disponible', Icon: CircleHelp, tone: '' }
-}
-
-function closingDate(detail?: Procedure) {
-  return detail?.dates.find(({ label }) => /(?:cierre|fecha l[ií]mite|[úu]ltimo d[ií]a).*(?:postul|inscri|solicitud)/i.test(label))
-    ?? detail?.dates.find(({ label }) => /^(?:cierre|fecha l[ií]mite)$/i.test(label.trim()))
 }
 
 function closesSoon(iso?: string | null) {
