@@ -1,46 +1,37 @@
-# Estado al 13 de diciembre de 2026
+# Estado de PostulaSinBarreras
 
-## Despliegue de la demo en Ohio
+**Última revisión · 14 de diciembre de 2026**
 
-- CloudFormation terminó la creación de `postulasinbarreras-demo`. Se verificó que la API responde en modo AWS y permite el origen exacto de Amplify.
-- Amplify confirmó la publicación manual del frontend. La portada y la ruta directa de convocatorias respondieron con HTTP 200.
-- El primer trabajo con el PDF ficticio falló porque Bedrock devolvió definiciones del esquema junto con los datos y no representó correctamente las condiciones. Se cambió el prompt y se incrementó su versión para separar la caché. Una prueba directa posterior con Nova Lite produjo los tres requisitos obligatorios, dos condiciones excluyentes y citas de texto coincidentes.
-- El worker actualizado procesó y publicó Beca Horizonte como convocatoria ficticia revisada. La recarga del mismo archivo devolvió `READY`, `cache_hit=true` y el mismo procedimiento `v1`.
-- Demo pública: https://main.d1zxgkoobc3fyw.amplifyapp.com/
-- La carga sin cuenta está publicada en `/subir-pdf`. Una prueba HTTP en AWS subió el PDF ficticio, verificó las citas procesadas por Bedrock, confirmó que la fuente y el procedimiento requerían el token de la carga y completó el inicio de una ruta privada. El límite es de 2 MiB por archivo y 20 cargas por día UTC.
-- La prueba HTTP pública abrió el PDF firmado, confirmó las rutas distintas R1/R2 y R1/R3 según el perfil, descargó el MP3 de Polly y recuperó un avance de 50 % después de marcar un requisito.
-- El estado de la plataforma al momento del despliegue reemplaza las observaciones de entorno inicial que aparecen abajo.
+**MVP publicado en AWS · Entrega de la hackathon pendiente de confirmar**
 
-| Incremento | Implementación | Evidencia y límites |
-|---|---|---|
-| Especificación y repositorio | Copia de 590 líneas en docs/SPECIFICATION.md. Repositorio original en main, sin commits y con remoto origin | El intento de preparar el primer commit falló con permiso denegado al crear .git/index.lock. El historial incremental se conserva en un paquete Git separado |
-| Compilador y dominio | Gramática cerrada, tres valores, orden topológico, cálculo de progreso, extracción por página y verificación de citas | Pytest ejecutado con 7 casos aprobados |
-| API local | Catálogo ficticio, fuente, sesiones SQLite, revisión optimista, progreso, posición y borrado | Flujo verificado con TestClient. Audio AWS se declara no disponible en modo local |
-| Interfaz | Catálogo, plazos, perfil, instrucciones, enlaces, preferencias de accesibilidad, progreso y resumen | Código escrito. npm no resolvió registry.npmjs.org (ENOTFOUND). En modo offline no encontró @hookform/resolvers (ENOTCACHED). Build, typecheck, Vitest, lockfile y auditoría visual siguen pendientes |
-| AWS | SAM, worker, DynamoDB, S3, cola y DLQ, llamadas de código a Bedrock y Polly, CLI IAM y configuración Amplify | Plantilla leída como YAML. Pendientes validación SAM, credenciales, región, modelo, voz, presupuesto y autorización de creación. Sin recursos creados ni llamadas AWS comprobadas |
+[Demo pública](https://main.d1zxgkoobc3fyw.amplifyapp.com/) · [Checklist de entrega](CHECKLIST_ENTREGA.md) · [Guion del video](DEMO.md)
 
-## Incidencias corregidas
+## Producto
 
-- El primer intento de materializar el adjunto falló al reservar un directorio. Se recuperó el documento completo por lectura de texto y se conservó el salto de línea final.
-- Un nombre de script interfería con el módulo operator de Python. La CLI se renombró a ingest_operator.py y se exportó OpenAPI.
-- El artefacto persistido conserva los campos opcionales omitidos para que las condiciones EXISTS se puedan leer sin un operando explícito.
+- [x] **Catálogo y carga de bases.** Se puede abrir Beca Horizonte o subir un PDF público sin crear una cuenta. El análisis muestra sus estados, desde en cola hasta listo o con error.
+- [x] **Análisis con evidencia.** El backend extrae texto por página, valida la salida de Bedrock y contrasta las citas. Los requisitos con evidencia pendiente conservan el aviso para revisar las bases.
+- [x] **Perfil y ruta personalizada.** Beca Horizonte genera rutas distintas para una persona matriculada y una egresada. Cambiar el perfil recalcula los requisitos mediante reglas.
+- [x] **Guía paso a paso.** Cada requisito tiene instrucciones y acceso a las bases. El audio de la plataforma tiene control de velocidad.
+- [x] **Avance y resumen.** Se pueden marcar requisitos como preparados y deshacer la marca. El avance incluye los requisitos obligatorios que requieren revisar las bases y mantiene el aviso de revisión.
+- [x] **Mis postulaciones.** Se pueden retomar varias rutas en el mismo navegador. Los PDF analizados quedan disponibles aunque todavía no se haya iniciado una postulación.
+- [x] **Accesibilidad implementada.** La interfaz incluye texto grande, alto contraste, controles con foco visible y mensajes de estado.
+- [ ] **Comprobación final de accesibilidad.** Recorrer el flujo completo con teclado y comprobar móvil, zoom y lector de pantalla.
 
-## Pendientes prioritarios
+## AWS y evidencias
 
-1. Generar y versionar package-lock.json y resolver fallas reales del build. Ejecutar pruebas de navegador y teclado, axe, contraste, zoom al 200% y viewport de 360 px. La UI usa controles nativos y Tailwind. La adopción de shadcn/ui y el lint de frontend con ESLint/Prettier quedan pendientes.
-2. Validar Python 3.12, empaquetado SAM y permisos con un perfil autorizado. Probar casos de carga concurrente, errores de cola, recuperación de DLQ y restricciones de objetos.
-3. Revisar semánticamente el procedimiento extraído por Bedrock. Verificar la voz Polly y el catálogo en Amplify. Confirmar HTTPS y CORS desde el dominio publicado.
-4. Medir reutilización Bedrock, p50/p95, costos y comparación con el baseline. Registrar observaciones de usabilidad con participantes únicamente si se realiza el ensayo.
-5. Revisar condiciones de publicación del repositorio y confirmar entrega, integrantes, capturas, video y enlace de demo. OCR, revisión de adjuntos y recordatorios permanecen fuera de este incremento.
+- [x] **Despliegue.** Frontend en Amplify Hosting y backend en `us-east-2`, con API Gateway, Lambda, S3, SQS y DynamoDB. En esta revisión, la portada, el catálogo, la carga de PDF y Mis postulaciones respondieron HTTP 200. La API respondió en modo AWS.
+- [x] **Bedrock y Polly en AWS.** Beca Horizonte fue procesada y publicada. Se verificaron rutas distintas por perfil, el PDF firmado, un MP3 de Polly y una actualización del avance con una sesión de prueba.
+- [x] **Caché por ingesta de operador.** Una segunda carga idéntica devolvió `cache_hit=true` y el mismo procedimiento. Las cargas públicas independientes tienen una clave por trabajo privado.
+- [x] **OCR integrado.** Textract recupera texto en páginas sin texto seleccionable. Existe una prueba local de reconstrucción por página con respuestas simuladas.
+- [ ] **OCR con un escaneado real en la demo.** Verificar de punta a punta que aparezcan requisitos útiles y que sus citas correspondan a las páginas originales.
+- [ ] **Mediciones comparativas.** Registrar latencias, llamadas a Bedrock y resultados de una tarea con y sin la guía si se presentarán cifras de impacto u optimización.
 
-## Entorno observado
+## Ingeniería y entrega
 
-Git 2.54.0, Node 24.15.0, npm 11.12.1, Python 3.13.15, FastAPI 0.141.1, pypdf 6.21.4, Uvicorn 0.52.1, pytest 8.4.2 y Ruff 0.12.0. AWS CLI y SAM CLI no estaban disponibles en PATH. No se encontró un perfil configurado en la ruta AWS predeterminada.
+- [x] **Repositorio reproducible.** README actualizado, lockfile del frontend, variables de ejemplo, plantilla AWS SAM, contrato OpenAPI y documentación de despliegue.
+- [x] **Pruebas locales.** En esta revisión pasaron 10 pruebas del backend, 5 del frontend y la verificación de tipos. La compilación del frontend pasó durante la preparación del despliegue.
+- [x] **Corrección del lint de CI.** Se incorporó la configuración de Ruff y se corrigieron los avisos detectados desde la raíz del repositorio.
+- [ ] **Confirmar GitHub Actions en la revisión final.** Revisar el resultado del workflow remoto y comprobar que el repositorio y el README abran sin sesión.
+- [ ] **Grabar, compartir y entregar el video final.** Las bases piden un video por equipo, con un máximo de cinco minutos. El detalle está en el [checklist de entrega](CHECKLIST_ENTREGA.md).
 
-## Verificación del historial y la API
-
-El paquete Git contiene el historial completo y se puede clonar en una carpeta nueva con `git clone PostulaSinBarreras.bundle PostulaSinBarreras-verificado`. El repositorio original conserva su configuración y su rama sin commits.
-
-Se pasó una prueba HTTP con Uvicorn en un puerto temporal dentro del proceso de verificación. En dos procesos separados, el cliente local recibió timeout al conectar con el servidor de la otra sesión.
-
-La primera clonación de prueba detectó que Git convertía los saltos de línea del PDF a CRLF y rompía sus offsets internos. Se añadió .gitattributes desde el primer commit para preservar los bytes del PDF. El análisis sintáctico de los cuatro archivos TypeScript pasó con esbuild. Quedan pendientes el chequeo de tipos y el build con dependencias.
+La prueba de adjuntos personales, la exportación de resúmenes y los recordatorios quedan en el backlog del producto.
