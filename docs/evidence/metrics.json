@@ -1,0 +1,358 @@
+{
+  "utc": "2026-12-15T02:18:48.849887+00:00",
+  "requests_ms": {
+    "hosting": [
+      4867.2,
+      3685.8,
+      3548.8,
+      3866.6,
+      3522.1
+    ],
+    "health": [
+      5554.0,
+      3885.7,
+      3745.0,
+      4040.0,
+      3865.1
+    ],
+    "catalog": [
+      4195.3,
+      4391.7,
+      4379.3,
+      4163.1,
+      4393.5
+    ],
+    "invalid_pdf": [
+      4297.5
+    ],
+    "digital_submit": [
+      4743.8
+    ],
+    "digital_poll": [
+      4224.5,
+      4328.0
+    ],
+    "unsigned_access": [
+      4088.5
+    ],
+    "procedure_detail": [
+      3761.9
+    ],
+    "source_sign": [
+      4225.5
+    ],
+    "source_download": [
+      4946.5
+    ],
+    "source_links": [
+      4122.6
+    ],
+    "session_create": [
+      4202.6
+    ],
+    "profile_update": [
+      3969.4,
+      3814.1,
+      4355.4,
+      4134.5,
+      4381.6
+    ],
+    "mark_complete": [
+      4330.2,
+      3885.4,
+      3948.3
+    ],
+    "confirm_exam": [
+      3781.4
+    ],
+    "audio_request": [
+      4283.0,
+      4164.6
+    ],
+    "audio_download": [
+      4465.6,
+      4361.6
+    ],
+    "session_delete": [
+      5508.5
+    ],
+    "scan_submit": [
+      4839.2
+    ],
+    "scan_poll": [
+      6237.6,
+      3623.8,
+      3676.7,
+      3929.1,
+      5370.2,
+      4689.6,
+      5848.2,
+      3638.3,
+      4408.3,
+      4754.9,
+      5029.9,
+      4691.1,
+      3900.1,
+      4783.8,
+      4624.3,
+      3677.6,
+      6146.7,
+      4015.2,
+      3949.7,
+      3625.8,
+      5470.3,
+      4414.6,
+      3963.7,
+      3789.0,
+      4280.0,
+      5842.8,
+      4223.0,
+      3841.7,
+      3907.1,
+      5433.8,
+      5066.0,
+      6254.6,
+      5040.5,
+      4614.6,
+      4198.8,
+      4561.9,
+      4542.0,
+      5412.7,
+      4405.8,
+      4052.5,
+      4988.9,
+      4867.2
+    ]
+  },
+  "errors": {},
+  "hosting_status": 200,
+  "frontend_asset": "/assets/index-D_S1lw55.js",
+  "health": {
+    "http": 200,
+    "status": "ok",
+    "mode": "aws"
+  },
+  "catalog_count": 1,
+  "invalid_pdf_status": 400,
+  "digital": {
+    "input_bytes": 1491,
+    "sha256": "35b5c90c7eec4bc5c3c21ed82d5ba5d8218e0eea1c4e0bf2809f4153c84b6fc5",
+    "states": [
+      "PENDING",
+      "PROCESSING",
+      "READY"
+    ],
+    "submit_http": 202,
+    "elapsed_until_last_poll_s": 15.3,
+    "anonymous_procedure_http": 404,
+    "source_matches_input": true,
+    "links_count": 0,
+    "requirements_count": 7,
+    "pages": 1,
+    "stages": [
+      "DOCUMENTS",
+      "SCREENING",
+      "EXAM",
+      "INTERVIEW"
+    ],
+    "door_supported": true,
+    "interview_supported": true,
+    "PRIVATE": [
+      "NOT_APPLICABLE"
+    ],
+    "PUBLIC": [
+      "APPLICABLE"
+    ],
+    "prepared_documents": 3,
+    "documents_progress": {
+      "completed": 3,
+      "applicable": 3,
+      "pending": 0,
+      "undetermined": 1,
+      "needs_review": 0,
+      "optional": 0,
+      "percent": 100
+    },
+    "exam_lock_before": true,
+    "exam_lock_after": false,
+    "confirm_http": 200,
+    "audio": [
+      {
+        "http": 200,
+        "type": "audio/mpeg",
+        "bytes": 74806,
+        "sha256": "49e1b5ed80da144c9b815c3dfd230f0459cb6382500b33152ff1fff5e7a99892"
+      },
+      {
+        "http": 200,
+        "type": "audio/mpeg",
+        "bytes": 74806,
+        "sha256": "49e1b5ed80da144c9b815c3dfd230f0459cb6382500b33152ff1fff5e7a99892"
+      }
+    ],
+    "session_delete_http": 204
+  },
+  "scan": {
+    "input_bytes": 55740,
+    "sha256": "e978ce0b720aa7c2cfa147f00bb32b2077205547e4319aed91853cd49f80ff85",
+    "states": [
+      "PENDING",
+      "PROCESSING"
+    ],
+    "submit_http": 202,
+    "elapsed_until_last_poll_s": 282.73
+  },
+  "latency_summary_ms": {
+    "hosting": {
+      "n": 5,
+      "median": 3685.8,
+      "min": 3522.1,
+      "max": 4867.2
+    },
+    "health": {
+      "n": 5,
+      "median": 3885.7,
+      "min": 3745.0,
+      "max": 5554.0
+    },
+    "catalog": {
+      "n": 5,
+      "median": 4379.3,
+      "min": 4163.1,
+      "max": 4393.5
+    },
+    "invalid_pdf": {
+      "n": 1,
+      "median": 4297.5,
+      "min": 4297.5,
+      "max": 4297.5
+    },
+    "digital_submit": {
+      "n": 1,
+      "median": 4743.8,
+      "min": 4743.8,
+      "max": 4743.8
+    },
+    "digital_poll": {
+      "n": 2,
+      "median": 4276.2,
+      "min": 4224.5,
+      "max": 4328.0
+    },
+    "unsigned_access": {
+      "n": 1,
+      "median": 4088.5,
+      "min": 4088.5,
+      "max": 4088.5
+    },
+    "procedure_detail": {
+      "n": 1,
+      "median": 3761.9,
+      "min": 3761.9,
+      "max": 3761.9
+    },
+    "source_sign": {
+      "n": 1,
+      "median": 4225.5,
+      "min": 4225.5,
+      "max": 4225.5
+    },
+    "source_download": {
+      "n": 1,
+      "median": 4946.5,
+      "min": 4946.5,
+      "max": 4946.5
+    },
+    "source_links": {
+      "n": 1,
+      "median": 4122.6,
+      "min": 4122.6,
+      "max": 4122.6
+    },
+    "session_create": {
+      "n": 1,
+      "median": 4202.6,
+      "min": 4202.6,
+      "max": 4202.6
+    },
+    "profile_update": {
+      "n": 5,
+      "median": 4134.5,
+      "min": 3814.1,
+      "max": 4381.6
+    },
+    "mark_complete": {
+      "n": 3,
+      "median": 3948.3,
+      "min": 3885.4,
+      "max": 4330.2
+    },
+    "confirm_exam": {
+      "n": 1,
+      "median": 3781.4,
+      "min": 3781.4,
+      "max": 3781.4
+    },
+    "audio_request": {
+      "n": 2,
+      "median": 4223.8,
+      "min": 4164.6,
+      "max": 4283.0
+    },
+    "audio_download": {
+      "n": 2,
+      "median": 4413.6,
+      "min": 4361.6,
+      "max": 4465.6
+    },
+    "session_delete": {
+      "n": 1,
+      "median": 5508.5,
+      "min": 5508.5,
+      "max": 5508.5
+    },
+    "scan_submit": {
+      "n": 1,
+      "median": 4839.2,
+      "min": 4839.2,
+      "max": 4839.2
+    },
+    "scan_poll": {
+      "n": 42,
+      "median": 4551.9,
+      "min": 3623.8,
+      "max": 6254.6
+    }
+  },
+  "accessibility": {
+    "keyboard_key": "Space",
+    "viewport_px": 1265,
+    "document_scroll_width_px": [
+      1265,
+      1265,
+      1265
+    ],
+    "font_px": [
+      16,
+      20,
+      20
+    ],
+    "high_contrast": [
+      false,
+      true,
+      true
+    ],
+    "states": [
+      "initial",
+      "enabled",
+      "after_reload"
+    ],
+    "css_contrast_pairs": {
+      "#172b23/#fffcf5": 14.57,
+      "#4e6055/#fffcf5": 6.55,
+      "#214c39/#def999": 8.4,
+      "#000000/#ffffff": 21,
+      "#171717/#ffffff": 17.93
+    }
+  }
+}

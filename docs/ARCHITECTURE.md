@@ -1,27 +1,15 @@
 # Arquitectura
 
-El frontend React consume la API REST de FastAPI. El dominio valida el esquema declarativo y ejecuta las reglas sin tener acceso al SDK de AWS. El compilador extrae texto por página con pypdf y contrasta citas literales normalizadas. Una cita coincidente respalda el fragmento textual y todavía requiere revisión semántica.
+![Arquitectura de PostulaSinBarreras en AWS](architecture.svg)
 
-```mermaid
-flowchart TD
-  Operator["Operador IAM"] --> S3["S3 privado"]
-  Operator --> SQS["SQS"]
-  SQS --> Worker["Lambda de procesamiento"]
-  Worker --> S3
-  Worker --> Bedrock["Bedrock Converse"]
-  Worker --> Data["DynamoDB"]
-  Web["React en Amplify"] --> API["API Gateway y Lambda"]
-  API --> Data
-  API --> S3
-  API --> Polly["Polly"]
-```
+[PNG para diapositivas](architecture.png) · [Fuente Mermaid](architecture.mmd) · [Evaluación final del despliegue](FINAL_EVALUATION.md)
 
-DynamoDB separa procedimientos, trabajos, caché y sesiones. El operador revisa y publica por CLI. El navegador accede únicamente al catálogo publicado y a su propia sesión por token. Los documentos y audios viven en S3 privado y se abren mediante enlaces temporales.
+El frontend React en Amplify consume la API HTTP de FastAPI. Las cargas públicas crean un trabajo privado protegido por token. La ingesta editorial usa una CLI con identidad AWS y conserva versiones de procedimientos publicados.
 
-En local se usa SQLite para sesiones, un PDF ficticio y un JSON versionado como entrada al mismo compilador. El modo local se anuncia en la interfaz. Utiliza lectura del navegador si está disponible.
+La API guarda las bases en S3 y envía el trabajo a SQS. Una Lambda extrae texto por página con pypdf, recurre a Textract cuando encuentra páginas sin texto y usa Bedrock para estructurar los requisitos. El compilador valida el esquema, el grafo de dependencias y la coincidencia literal de las citas con el texto extraído. La coincidencia literal permite rastrear el fragmento. La interpretación de una condición sigue sujeta al contenido y contexto de las bases.
 
-## Decisiones iniciales
+DynamoDB separa catálogo, trabajos, caché y sesiones. El motor de reglas de la API aplica respuestas y recalcula la ruta. El navegador accede a sus trabajos y sesiones por token. Los archivos y audios se descargan de S3 mediante URLs temporales. Polly sintetiza audio de instrucciones y S3 guarda el audio por texto, motor y voz. CloudWatch conserva logs de ambas funciones según la configuración de la plantilla. IAM autoriza llamadas a servicios desde las funciones y la CLI.
 
-- Se eligió pypdf por su licencia BSD de tres cláusulas y su empaquetado sin extensiones nativas.
-- La ingestión se mantiene bajo IAM. La CLI sustituye la carga y la consulta pública de trabajos durante esta etapa.
-- El runtime objetivo de Lambda es Python 3.12. Las primeras pruebas locales se ejecutaron con Python 3.13.15.
+En local se usa SQLite para sesiones y un PDF ficticio con JSON versionado como entrada al compilador. El modo local se anuncia en la interfaz y admite lectura del navegador cuando está disponible.
+
+Iconografía oficial de AWS, tomada del paquete de julio de 2026. [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/)

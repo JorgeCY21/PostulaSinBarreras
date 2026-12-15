@@ -38,26 +38,16 @@ La ruta muestra el avance de cada etapa por separado. Si las bases exigen un pas
 
 ## Arquitectura en AWS
 
-```mermaid
-flowchart TD
-    Web["React en Amplify Hosting"] --> API["API Gateway y Lambda"]
-    API --> S3["S3 privado"]
-    API --> Queue["SQS"]
-    Queue --> Worker["Lambda de procesamiento"]
-    Worker --> S3
-    Worker --> OCR["Textract"]
-    Worker --> Model["Bedrock"]
-    Worker --> Data["DynamoDB"]
-    API --> Data
-    API --> Voice["Polly"]
-```
+![Arquitectura de PostulaSinBarreras en AWS](docs/architecture.svg)
+
+[Descargar PNG para diapositivas](docs/architecture.png) · [Fuente Mermaid](docs/architecture.mmd) · [Evaluación final y evidencias](docs/FINAL_EVALUATION.md)
 
 | Servicio | Función en el producto |
 | --- | --- |
 | **AWS Amplify Hosting** | Publica el frontend de React y TypeScript. |
 | **Amazon API Gateway y AWS Lambda** | Exponen la API FastAPI y ejecutan el procesamiento de PDF. |
 | **Amazon S3 y Amazon SQS** | Guardan las bases, los procedimientos y el audio en almacenamiento privado, y ponen los análisis en cola. |
-| **Amazon Textract y Amazon Bedrock** | Textract recupera texto de páginas sin texto seleccionable. Bedrock, con Amazon Nova Lite, estructura los requisitos y genera la guía. |
+| **Amazon Textract y Amazon Bedrock** | Bedrock usa Amazon Nova Lite para estructurar los requisitos. Textract está integrado para OCR. La cuenta de la demo bloquea su ejecución mediante una política de AWS Organizations. |
 | **Amazon DynamoDB** | Persiste los trabajos, procedimientos, sesiones y entradas de caché. |
 | **Amazon Polly** | Genera en español el audio de las instrucciones. |
 

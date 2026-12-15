@@ -1,0 +1,21 @@
+flowchart TD
+    U["Postulante · navegador"] --> F["AWS Amplify Hosting · React"]
+    F --> G["Amazon API Gateway · API HTTP"]
+    G --> A["AWS Lambda · FastAPI"]
+    A -->|"PDF, adjuntos, audio y URLs firmadas"| S["Amazon S3 · privado"]
+    A -->|"Sesión, trabajos y catálogo"| D["Amazon DynamoDB · 4 tablas"]
+    A -->|"Encola análisis"| Q["Amazon SQS · cola"]
+    A -->|"Síntesis de guía"| P["Amazon Polly · Mia"]
+    O["Operador · CLI con IAM"] --> S
+    O --> Q
+    Q --> W["AWS Lambda · worker de PDF"]
+    Q -->|"Reintentos agotados"| L["Amazon SQS · DLQ"]
+    W -->|"Lee bases y guarda artefactos"| S
+    W -->|"Persiste resultados y caché"| D
+    W -->|"Extracción estructurada"| B["Amazon Bedrock · Nova Lite"]
+    W -.->|"OCR si falta texto"| T["Amazon Textract · bloqueado en demo"]
+    A -.-> C["Amazon CloudWatch Logs"]
+    W -.-> C
+    I["AWS IAM · roles de ejecución"] -.-> A
+    I -.-> W
+    U -.->|"Descarga con URL temporal"| S

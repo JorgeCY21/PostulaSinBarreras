@@ -1,0 +1,141 @@
+{
+  "recorded_utc": "2026-12-15T02:27:37.471557+00:00",
+  "cloudformation": {
+    "region": "us-east-2",
+    "stack": "postulasinbarreras-demo",
+    "status": "UPDATE_COMPLETE",
+    "last_updated_utc": "2026-12-14T18:44:37.031Z",
+    "resources": 18,
+    "inventory": {
+      "lambda_functions": 2,
+      "lambda_permission": 1,
+      "lambda_event_source_mapping": 1,
+      "api_gateway_http_api": 1,
+      "api_gateway_stage": 1,
+      "dynamodb_tables": 4,
+      "sqs_queues": 2,
+      "s3_buckets": 1,
+      "s3_bucket_policy": 1,
+      "cloudwatch_log_groups": 2,
+      "iam_execution_roles": 2
+    },
+    "parameters": {
+      "BedrockModelId": "amazon.nova-lite-v1:0",
+      "PollyEngine": "standard",
+      "PollyVoiceId": "Mia"
+    }
+  },
+  "cloudwatch_log_retention_days": {
+    "api": 7,
+    "worker": 7
+  },
+  "worker_inline_policies": 2,
+  "dlq_snapshot_approximate": {
+    "visible": 1,
+    "in_flight": 0
+  },
+  "ocr_cloudtrail": {
+    "utc": "2026-12-15T02:21:41Z",
+    "event": "StartDocumentTextDetection",
+    "error": "AccessDenied",
+    "authorization": "explicit deny in AWS Organizations service control policy"
+  },
+  "public_worker_events": [
+    {
+      "utc": "2026-12-15T02:20:05.8220000+00:00",
+      "event": "bedrock_invocation input_tokens=1444 output_tokens=639 latency_ms=3522"
+    },
+    {
+      "utc": "2026-12-15T02:20:09.6140000+00:00",
+      "event": "bedrock_invocation input_tokens=1491 output_tokens=886 latency_ms=3784"
+    },
+    {
+      "utc": "2026-12-15T02:20:09.6980000+00:00",
+      "event": "compiled elapsed_ms=7715"
+    },
+    {
+      "utc": "2026-12-15T02:21:41.0160000+00:00",
+      "event": "job_retry type=AccessDeniedException"
+    },
+    {
+      "utc": "2026-12-15T02:22:17.0470000+00:00",
+      "event": "bedrock_invocation input_tokens=1444 output_tokens=809 latency_ms=4892"
+    },
+    {
+      "utc": "2026-12-15T02:22:20.5460000+00:00",
+      "event": "bedrock_invocation input_tokens=1491 output_tokens=778 latency_ms=3491"
+    },
+    {
+      "utc": "2026-12-15T02:22:20.6340000+00:00",
+      "event": "compiled elapsed_ms=8582"
+    },
+    {
+      "utc": "2026-12-15T02:22:52.3510000+00:00",
+      "event": "bedrock_invocation input_tokens=1444 output_tokens=644 latency_ms=4352"
+    },
+    {
+      "utc": "2026-12-15T02:22:55.8780000+00:00",
+      "event": "bedrock_invocation input_tokens=1491 output_tokens=775 latency_ms=3518"
+    },
+    {
+      "utc": "2026-12-15T02:22:55.9650000+00:00",
+      "event": "compiled elapsed_ms=8061"
+    }
+  ],
+  "local_operator_cache_branch": {
+    "mocked_aws_clients": true,
+    "worker_runs": 1,
+    "cache_hits": 1,
+    "bedrock_calls": 0,
+    "reused_procedure_version": true
+  },
+  "operator_cache_aws": {
+    "second": {
+      "start": "2026-12-15T02:26:50.8885928+00:00",
+      "end": "2026-12-15T02:27:21.1940408+00:00",
+      "elapsed_s": 30.31,
+      "after_queue_s": 7.93,
+      "state": "READY",
+      "cache_hit": true,
+      "version": "v1",
+      "bedrock_calls": 0
+    },
+    "first": {
+      "start": "2026-12-15T02:26:16.3092848+00:00",
+      "end": "2026-12-15T02:26:50.8431484+00:00",
+      "elapsed_s": 34.54,
+      "after_queue_s": 7.91,
+      "state": "READY",
+      "cache_hit": false,
+      "version": "v1",
+      "bedrock_calls": 2
+    },
+    "same_version": true,
+    "same_procedure": true,
+    "publication": "not_published",
+    "worker_events": [
+      {
+        "utc": "2026-12-15T02:26:46.7160000+00:00",
+        "event": "bedrock_invocation input_tokens=1444 output_tokens=603 latency_ms=3904"
+      },
+      {
+        "utc": "2026-12-15T02:26:46.7170000+00:00",
+        "event": "bedrock_schema_rejected attempt=1 types=json_invalid"
+      },
+      {
+        "utc": "2026-12-15T02:26:49.8030000+00:00",
+        "event": "bedrock_invocation input_tokens=1491 output_tokens=766 latency_ms=3077"
+      },
+      {
+        "utc": "2026-12-15T02:26:49.8880000+00:00",
+        "event": "compiled elapsed_ms=7180"
+      },
+      {
+        "utc": "2026-12-15T02:27:13.0970000+00:00",
+        "event": "cache_hit elapsed_ms=72"
+      }
+    ],
+    "compiled_ms": 7180,
+    "cache_hit_ms": 72
+  }
+}

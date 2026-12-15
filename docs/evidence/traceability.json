@@ -1,0 +1,152 @@
+{
+  "utc": "2026-12-15T02:22:06.222754+00:00",
+  "requests_ms": {
+    "first_submit": [
+      5279.5
+    ],
+    "first_poll": [
+      3950.4,
+      4015.5
+    ],
+    "unsigned_access": [
+      4959.2,
+      3733.2
+    ],
+    "procedure_detail": [
+      3934.2,
+      4259.4
+    ],
+    "source_sign": [
+      5140.0,
+      3887.0
+    ],
+    "source_download": [
+      3994.5,
+      4388.6
+    ],
+    "source_links": [
+      4004.0,
+      4604.6
+    ],
+    "second_submit": [
+      3828.9
+    ],
+    "second_poll": [
+      4834.0,
+      4639.9
+    ]
+  },
+  "errors": {},
+  "first": {
+    "input_bytes": 1761,
+    "sha256": "f420639de2184b529da35ca40b2fba23758712539612bc1467234d4711d950dc",
+    "states": [
+      "PENDING",
+      "PROCESSING",
+      "READY"
+    ],
+    "submit_http": 202,
+    "elapsed_until_last_poll_s": 15.25,
+    "anonymous_procedure_http": 404,
+    "source_matches_input": true,
+    "links_count": 1,
+    "requirements_count": 6,
+    "pages": 1,
+    "citations": [
+      {
+        "id": "R1",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "R2",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "INSTITUTION_PUBLIC",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_SCREENING",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_SCREENING",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_EXAM",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_INTERVIEW",
+        "page": 1,
+        "literal_match": true
+      }
+    ],
+    "requirements_with_sources": 6,
+    "annotation_found": true
+  },
+  "second": {
+    "input_bytes": 1761,
+    "sha256": "f420639de2184b529da35ca40b2fba23758712539612bc1467234d4711d950dc",
+    "states": [
+      "PENDING",
+      "PROCESSING",
+      "READY"
+    ],
+    "submit_http": 202,
+    "elapsed_until_last_poll_s": 15.3,
+    "anonymous_procedure_http": 404,
+    "source_matches_input": true,
+    "links_count": 1,
+    "requirements_count": 6,
+    "pages": 1,
+    "citations": [
+      {
+        "id": "R1",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "R2",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "INSTITUTION_PUBLIC",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_SCREENING",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_SCREENING",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_EXAM",
+        "page": 1,
+        "literal_match": true
+      },
+      {
+        "id": "STAGE_INTERVIEW",
+        "page": 1,
+        "literal_match": true
+      }
+    ],
+    "requirements_with_sources": 6,
+    "annotation_found": true
+  },
+  "same_procedure_id": false,
+  "same_version": true
+}
