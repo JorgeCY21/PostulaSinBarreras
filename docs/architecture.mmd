@@ -13,7 +13,7 @@ flowchart TD
     W -->|"Lee bases y guarda artefactos"| S
     W -->|"Persiste resultados y caché"| D
     W -->|"Extracción estructurada"| B["Amazon Bedrock · Nova Lite"]
-    W -.->|"OCR si falta texto"| T["Amazon Textract · bloqueado en demo"]
+    W -.->|"OCR si falta texto"| T["Amazon Textract · OCR de escaneos"]
     A -.-> C["Amazon CloudWatch Logs"]
     W -.-> C
     I["AWS IAM · roles de ejecución"] -.-> A

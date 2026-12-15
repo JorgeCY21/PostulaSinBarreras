@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
 <title id="title">Arquitectura de PostulaSinBarreras</title>
-<desc id="description">Amplify aloja React. API Gateway dirige la API de FastAPI en Lambda. SQS entrega el trabajo de análisis al worker. S3 y DynamoDB guardan datos. Bedrock extrae requisitos, Polly da voz y Textract está bloqueado en la demo. IAM, CloudWatch y CloudFormation dan soporte al backend.</desc>
+<desc id="description">Amplify aloja React. API Gateway dirige la API de FastAPI en Lambda. SQS entrega el trabajo de análisis al worker. S3 y DynamoDB guardan datos. Bedrock extrae requisitos, Polly da voz y Textract está integrado para OCR condicional. IAM, CloudWatch y CloudFormation dan soporte al backend.</desc>
 <defs>
   <marker id="forward" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#506785"/></marker>
   <marker id="conditional" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#93612e"/></marker>
@@ -170,7 +170,7 @@
     </g>
 </svg>
 <text x="1314" y="589" font-size="16" fill="#162b47" font-weight="bold" >Amazon Textract</text>
-<text x="1314" y="613" font-size="14" fill="#344862" font-weight="normal" >OCR bloqueado</text>
+<text x="1314" y="613" font-size="14" fill="#344862" font-weight="normal" >OCR de escaneos</text>
 <rect x="252" y="572" width="942" height="70" rx="12" fill="#f1f5fc" stroke="none"/>
 <text x="272" y="600" font-size="17" fill="#162b47" font-weight="bold" >Ingesta editorial</text>
 <text x="272" y="625" font-size="16" fill="#344862" font-weight="normal" >La CLI autorizada con IAM carga las bases en Amazon S3 y envía el trabajo a Amazon SQS.</text>
@@ -214,6 +214,6 @@
 <path d="M1227 774H1263" fill="none" stroke="#506785" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#forward)"/>
 <text x="1280" y="780" font-size="15" fill="#344862" font-weight="normal" >Flujo operativo</text>
 <path d="M1227 811H1263" fill="none" stroke="#93612e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 5" marker-end="url(#conditional)"/>
-<text x="1280" y="816" font-size="15" fill="#344862" font-weight="normal" >Integración bloqueada</text>
+<text x="1280" y="816" font-size="15" fill="#344862" font-weight="normal" >Flujo condicional</text>
 <text x="52" y="875" font-size="13" fill="#536b86" font-weight="normal" >Iconografía oficial de AWS Architecture Icons · julio de 2026</text>
 </g></svg>
