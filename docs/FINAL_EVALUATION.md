@@ -92,6 +92,16 @@ En los estilos del repositorio, los pares de texto y fondo comprobados dieron **
 
 ## Evidencias visuales
 
+
+Las láminas en PNG 16:9 combinan capturas de la demo pública y una lámina de mediciones. Las capturas son del 14 de diciembre de 2026. Desde este checkout se volvió a comprobar HTTP 200 en Amplify, el mismo bundle frontend identificado en la auditoría y HTTP 200 en la API en modo AWS. Las métricas corresponden a la corrida documentada.
+
+| Imagen para diapositivas | Contenido |
+| --- | --- |
+| [01 · Catálogo y guía](evidence/diapositivas/01-catalogo-y-guia.png) | Convocatoria disponible e instrucciones con fuente. |
+| [02 · Audio y avance](evidence/diapositivas/02-audio-y-avance.png) | Reproductor de audio, velocidad y avance de preparación. |
+| [03 · Perfil y continuidad](evidence/diapositivas/03-perfil-y-continuidad.png) | Ruta del perfil estudiante y postulación guardada. |
+| [04 · Métricas verificadas](evidence/diapositivas/04-metricas-verificadas.png) | Tiempo observado, caché, citas y confirmación de pase. |
+
 Capturas de la demo pública en la sesión de preparación del video del 14 de diciembre de 2026, con datos de Beca Horizonte, una convocatoria ficticia.
 
 | Evidencia | Qué muestra |
